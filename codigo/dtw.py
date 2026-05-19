@@ -2,12 +2,17 @@ import numpy as np
 
 def dtw(A, B, r=0, apenas_dist=True):
     """
-    Implementação do DTW com Programação Dinâmica ( base principalmente no artigo de Sakoe-Chiba 1978.).
-    Versão simétrica, com P=0, janela de restrição r e distância euclidiana ao 
-    quadrado como medida de distância local.
+    Implementação do algoritmo Dynamic Time Warping (DTW) baseada na 
+    formulação com Programação Dinâmica de Sakoe e Chiba (1978).
+    
+    Características desta implementação:
+    - Forma Simétrica sem Restrição de Inclinação (P=0).
+    - Janela de restrição de ajuste (Adjustment Window) r.
+    - Distância Euclidiana ao quadrado como medida de distância local d(i,j).
     """
 
-    # 1. Verificação de Dimensionalidade (Garante que são univariadas). Pois as bases UTR são todas univariadas.
+    # 1. Verificação de Dimensionalidade
+    # Para bases de dados como o UCR Archive, as séries temporais são univariadas (1D).
     A = np.asarray(A)
     B = np.asarray(B)
     if A.ndim != 1 or B.ndim != 1:
@@ -16,51 +21,72 @@ def dtw(A, B, r=0, apenas_dist=True):
     I = len(A)
     J = len(B)
     
-    # 2. Inicialização da Matriz de Custo Acumulado. Explicar o que cada celula da matriz representa.
-    # Preenche com infinito e cria Coluna e linha de preenchimento sentinela lá para 
-    # blindar as bordas e evitar ter que ficar fazendo um monte de teste e poder criar a origem virtual e a matriz com os dados importantes
-    # em si é a partir da linha 1 e coluna 1, como se fosse 1-based. 
+    # 2. Inicialização da Matriz de Custo Acumulado (Programação Dinâmica):
+    # Na técnica de Programação Dinâmica, soluções de subproblemas são armazenadas 
+    # em tabelas para evitar recálculo. Cada célula g[i, j] armazenará o menor custo 
+    # de alinhamento desde o início das séries até os pontos A[i] e B[j]. Criamos a 
+    # matriz com dimensões (I + 1) x (J + 1) e a preenchemos com infinito. A linha 0 e 
+    # a coluna 0 atuam como sentinelas (barreiras de infinito) que eliminam a necessidade 
+    # de verificações condicionais durante o laço principal para identificar bordas.
     g = np.full((I + 1, J + 1), np.inf)
 
-    # Matriz para otimizar o backtracking (0: diagonal, 1: vertical, 2: horizontal)
-    # O backtracking é necessário apenas quando quer recuperar o alinhamento, a função de correspondência.
-    # Para achar o custo mínimo global, ou seja, a distância final, não é necessário na abordagem que fizemos.
-    # Falar brevemente de pq inicializar com -1.
+    # Matriz de Ponteiros para o Backtracking:
+    # O Backtracking, nesta implementação, só é necessário se o objetivo for recuperar a 
+    # Warping Function (o caminho de alinhamento). Ele não será feito caso o objetivo seja 
+    # apenas encontrar o custo mínimo global (distância final), como para achar, dentre várias 
+    # séries, aquela que é mais semelhante à que está sendo testada em um problema de classificação.
+    # Inicializa-se com o sentinela -1 para garantir que células não visitadas acusem erro 
+    # se acessadas indevidamente na volta.
     if not apenas_dist:
         direcoes = np.full((I + 1, J + 1), -1, dtype=int)
 
-    # Origem Virtual: 
+    # 3. Condição Inicial e Origem Virtual
+    # O artigo de Sakoe e Chiba assume implicitamente uma origem c(0) = (0,0).
+    # Ao definir g[0, 0] = 0, quando o algoritmo calcular g[1, 1], ele somará o custo da 
+    # transição diagonal (2 * d) ao valor de g[0, 0] (0). Os caminhos horizontais e verticais 
+    # usarão g[0, 1] e g[1, 0], que são infinito. Logo, o custo mínimo deste primeiro passo será 
+    # o da diagonal e g[1, 1] receberá 2 * d(1, 1), satisfazendo a equação de condição inicial do 
+    # artigo sem uso de condicionais.
     g[0, 0] = 0
-    
-    # Condição inicial: Logo, g[1,1] = 2 * (A[0] - B[0])**2 , que é a condição inicial segundo o artigo. 
-    # Pois quando for testar i = 1 e j = 1, g[1,0] = g[0,1] = inf, e g[1,1] = 0, ou seja, 
-    # custo_diagonal = g[i-1, j-1] + 2 * d será o menor custo.
 
-    # Preenchimento da Matriz de Custo 
-    for j in range(1, J + 1): # vai de j=1 a j=J
+    # 4. Preenchimento da Matriz de Custos Acumulados
+    for j in range(1, J + 1): # vai de j = 1 a j = J
         
-        # Restrição da janela de Sakoe-Chiba. Explicar um poco melhor. 
+        # Restrição da Janela de Ajuste (Adjustment Window)
+        # O caminho não pode se desviar mais do que um limite arbitrariamente estabelecido da 
+        # diagonal principal. Logo, j - r <= i <= j + r.
+        # Ajustamos os limites do laço interno para visitar apenas as células permitidas, garantindo
+        # que estejam dentro da janela de ajuste e que existam na matriz.
         i_inicio = max(1, j - r)
         i_fim = min(I, j + r)
 
         for i in range(i_inicio, i_fim + 1):
 
-            # Distância local: Diferença Quadrática (Euclidiana ao Quadrado). Explicar brevemente as vantagens 
-            # Citar que nas séries tem que colocar esse -1 pq elas são 0 based.
+            # Distância local: Diferença Quadrática (Euclidiana ao Quadrado).
+            # Como a matriz g possui tamanho I+1, j+1 e desconsidera a linha e a coluna 0
+            # (simulando índices baseados em 1 como no artigo), subtraímos 1 dos iteradores para 
+            # acessar os índices originais 0-based do Python nas séries temporais. 
             d = (A[i-1] - B[j-1])**2
 
-            # Custos das transições com os pesos de Sakoe-Chiba P=0. Explicar brevemente a vantagem dos pesos
-            # de impedir o viés geométrico a favor de diagonais e que permitem que N = I + J sempre e aí não tem 
-            # que fazer backtracking para achar o tamanho exato do caminho quando se quer apenas achar o custo mínimo, a distância final.
+            # Custos das transições com os pesos de Sakoe-Chiba (Forma Simétrica, P=0):
+            # w_diagonal = 2, w_vertical = 1, w_horizontal = 1.
+            # Essa ponderação resolve o viés geométrico que favorece as diagonais, além de garantir 
+            # que o coeficiente de normalização seja sempre a constante N = I + J, independentemente 
+            # de qual for o caminho de alinhamento final, o que dispensa a necessidade de fazer Backtracking 
+            # para achar o tamanho exato de um caminho para o cálculo do custo mínimo normalizado.
             custo_diagonal   = g[i-1, j-1] + 2 * d
             custo_vertical   = g[i, j-1]   + d
             custo_horizontal = g[i-1, j]   + d
 
-           # Encontra o menor custo. Falar de Programacao Dinamica.
+            # Subestrutura Ótima (Equação de Recorrência - DP Equation):
+            # A solução ótima para o ponto (i, j) é obtida pelo mínimo entre as soluções ótimas dos três 
+            # subproblemas adjacentes anteriores.
             custo_minimo = min(custo_diagonal, custo_vertical, custo_horizontal)
             g[i, j] = custo_minimo
 
-            # Anota de onde veio para não ter que recalcular na volta. 
+            # Anota a decisão localmente ótima tomada para não ter que recalcular durante a etapa de reconstrução 
+            # do caminho (Backtracking).
+            # Legenda: 0 (Diagonal), 1 (Vertical), 2 (Horizontal).
             if not apenas_dist:
                 if custo_minimo == custo_diagonal:
                     direcoes[i, j] = 0
@@ -69,59 +95,36 @@ def dtw(A, B, r=0, apenas_dist=True):
                 else:
                     direcoes[i, j] = 2
 
-    # Cálculo da Distância Final, do custo global mínimo (Raiz quadrada pois as dists locais foram calculadas
-    # como o quadrado, normalizado por I+J). Falar de programação Dinâmica.
+    # 5. Cálculo da Distância Final Normalizada (Time-normalized distance):
+    # Como a forma simétrica garante a constante N = I + J, dividimos o custo global acumulado na última célula 
+    # g[I, J] por essa constante. A raiz quadrada é extraída para reverter a elevação ao quadrado feita no cálculo
+    # da distância local d(i,j).
     D = np.sqrt(g[I, J]) / (I + J)
 
-    # Se estiver rodando apenas para achar o menor custo, a menor distância, como para classificar, pode parar por aqui.
+    # Em tarefas de classificação, apenas a distância final é necessária. Então, omitir a reconstrução do caminho 
+    # reduz o tempo e o uso de memória.
     if apenas_dist:
         return D
 
-    # Backtracking Otimizado (Para achar a função de correspondência)
-    F = [(I, J)] # Função que mapeia cada elemento de uma série A a cada elemento de uma série B.
-
-    # Explicar um pouco melhor essa parte
+    # 6. Backtracking (Reconstrução da Função de Correspondência F): 
+    # F mapeia o pareamento entre as séries. Começamos no ponto final (I, J) e percorremos o caminho inverso utilizando 
+    # a matriz de direções preenchida na etapa de ida.
+    F = [(I, J)] 
     i, j = I, J
-
+    
     while i > 1 or j > 1:
         passo = direcoes[i, j]
-        if passo == 0:     # Veio da diagonal
+        if passo == -1: 
+            raise ValueError(f"Erro de Backtracking: Tentativa de acessar célula não calculada em i={i}, j={j}.")
+        elif passo == 0:     # Veio da diagonal (g[i-1, j-1])
             i, j = i-1, j-1
-        elif passo == 1:   # Veio da vertical
+        elif passo == 1:   # Veio da vertical (g[i, j-1])
             j = j - 1
-        else:             # Veio da horizontal
+        else:              # Veio da horizontal (g[i-1, j])
             i = i - 1
         F.append((i, j))
 
-    return D, g[1:, 1:], F[::-1] # para pegar a matriz de custos sem o padding e para pegar a lista de mapeamentos na ordem "crescente"
-
-if __name__ == "__main__":
-    # Teste 
-    # Duas séries temporais idênticas
-    serie_A = [1.5, 3.0, 4.2, 8.1, 7.0, 2.5]
-    serie_B = [1.5, 3.0, 4.2, 8.1, 7.0, 2.5]
-    
-    # Definimos uma janela r suficientemente grande para cobrir a série toda
-    janela_r = 5
-    
-    distancia, matriz_custo, caminho = dtw(
-        A=serie_A, 
-        B=serie_B, 
-        r=janela_r, 
-        apenas_dist=False
-    )
-    
-    print("=== TESTE DTW: SÉRIES IDÊNTICAS ===")
-    print(f"Série A: {serie_A}")
-    print(f"Série B: {serie_B}")
-    print(f"\nDistância Final: {distancia} (Esperado: 0.0)")
-    
-    print("\nCaminho de Deformação F (Mapeamento):")
-    print(caminho)
-    # Esperado: [(0, 0), (1, 1), (2, 2), (3, 3), (4, 4), (5, 5)]
-    
-    print("\nMatriz de Custo Acumulado (g):")
-    # Imprimindo a matriz formatada para melhor visualização
-    for linha in matriz_custo:
-        linha_formatada = ["inf" if np.isinf(v) else f"{v:4.1f}" for v in linha]
-        print("[" + ", ".join(linha_formatada) + "]")
+    # No retorno:
+    # - A matriz de custo retorna g[1:, 1:] descartando as barreiras sentinelas de infinito.
+    # - A lista F é invertida ([::-1]) para refletir a ordem cronológica do caminho: c(1) até c(K).
+    return D, g[1:, 1:], F[::-1] 
