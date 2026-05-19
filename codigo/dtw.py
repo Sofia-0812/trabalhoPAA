@@ -109,7 +109,7 @@ def dtw(A, B, r=0, apenas_dist=True):
     # 6. Backtracking (Reconstrução da Função de Correspondência F): 
     # F mapeia o pareamento entre as séries. Começamos no ponto final (I, J) e percorremos o caminho inverso utilizando 
     # a matriz de direções preenchida na etapa de ida.
-    F = [(I, J)] 
+    F = [(I-1, J-1)] 
     i, j = I, J
     
     while i > 1 or j > 1:
@@ -122,7 +122,7 @@ def dtw(A, B, r=0, apenas_dist=True):
             j = j - 1
         else:              # Veio da horizontal (g[i-1, j])
             i = i - 1
-        F.append((i, j))
+        F.append((i - 1, j - 1)) # Para retornar os índices no padrão 0-based do Python
 
     # No retorno:
     # - A matriz de custo retorna g[1:, 1:] descartando as barreiras sentinelas de infinito.
