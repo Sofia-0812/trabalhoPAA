@@ -8,7 +8,7 @@ if __name__ == "__main__":
     serie_A = [1.5, 3.0, 4.2, 8.1, 7.0, 2.5]
     serie_B = [1.5, 3.0, 4.2, 8.1, 7.0, 2.5]
     
-    janela_r = 5
+    janela_r = 2
     
     distancia, matriz_custo, caminho = dtw(
         A=serie_A, 

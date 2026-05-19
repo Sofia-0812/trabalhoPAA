@@ -1,6 +1,6 @@
 import numpy as np
 
-def dtw(A, B, r=0, apenas_dist=True):
+def dtw(A, B, r=None, apenas_dist=True):
     """
     Implementação do algoritmo Dynamic Time Warping (DTW) baseada na 
     formulação com Programação Dinâmica de Sakoe e Chiba (1978).
@@ -20,6 +20,17 @@ def dtw(A, B, r=0, apenas_dist=True):
 
     I = len(A)
     J = len(B)
+
+    # Se r não for fornecido, assume o tamanho da maior série (sem restrição de janela)
+    if r is None:
+        r = max(I, J)
+
+    # Trava de segurança:
+    # O caminho de alinhamento deve terminar na coordenada (I, J). Se a diferença absoluta de 
+    # tamanho entre as séries for maior que a janela r, o ponto de chegada ficará fora da área 
+    # permitida (|I - J| > r), tornando o alinhamento impossível. 
+    if abs(I - J) > r:
+        return np.inf if apenas_dist else (np.inf, None, None)
     
     # 2. Inicialização da Matriz de Custo Acumulado (Programação Dinâmica):
     # Na técnica de Programação Dinâmica, soluções de subproblemas são armazenadas 
@@ -53,8 +64,11 @@ def dtw(A, B, r=0, apenas_dist=True):
     for j in range(1, J + 1): # vai de j = 1 a j = J
         
         # Restrição da Janela de Ajuste (Adjustment Window)
-        # O caminho não pode se desviar mais do que um limite arbitrariamente estabelecido da 
-        # diagonal principal. Logo, j - r <= i <= j + r.
+        # A "deformação" no eixo do tempo em casos normais não deve causar uma diferença de sincronia 
+        # (timing difference) muito excessiva. A janela impõe a restrição |i - j| <= r para impedir 
+        # mapeamentos que associem dois elementos das séries temporais que tenham ocorrido em momentos muito 
+        # distintos, impedindo alinhamentos irreais. 
+
         # Ajustamos os limites do laço interno para visitar apenas as células permitidas, garantindo
         # que estejam dentro da janela de ajuste e que existam na matriz.
         i_inicio = max(1, j - r)
