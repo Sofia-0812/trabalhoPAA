@@ -13,8 +13,11 @@ def dtw(A, B, r=None, apenas_dist=True):
 
     # 1. Verificação de Dimensionalidade
     # Para bases de dados como o UCR Archive, as séries temporais são univariadas (1D).
-    A = np.asarray(A)
-    B = np.asarray(B)
+    # OBS: Arrays do NumPy têm a vantagem de garantirem alocação contígua em memória, diferente de vetores 
+    # tradicionais do Python. Além disso, permite fatiamentos (slicing) do vetor e inicialização mais fácil e
+    # armazena apenas o número puro ao invés de um PyObject completo, que é maior.
+    A = np.asarray(A, dtype=float)
+    B = np.asarray(B, dtype=float) 
     if A.ndim != 1 or B.ndim != 1:
         raise ValueError("Erro: As séries temporais devem ser univariadas (1D).")
 
@@ -61,14 +64,13 @@ def dtw(A, B, r=None, apenas_dist=True):
     g[0, 0] = 0
 
     # 4. Preenchimento da Matriz de Custos Acumulados
-    for j in range(1, J + 1): # vai de j = 1 a j = J
+    for j in range(1, J + 1): 
         
         # Restrição da Janela de Ajuste (Adjustment Window)
         # A "deformação" no eixo do tempo em casos normais não deve causar uma diferença de sincronia 
         # (timing difference) muito excessiva. A janela impõe a restrição |i - j| <= r para impedir 
-        # mapeamentos que associem dois elementos das séries temporais que tenham ocorrido em momentos muito 
-        # distintos, impedindo alinhamentos irreais. 
-
+        # mapeamentos que associem dois elementos das séries temporais que tenham ocorrido em momentos 
+        # muito distintos, impedindo alinhamentos irreais. 
         # Ajustamos os limites do laço interno para visitar apenas as células permitidas, garantindo
         # que estejam dentro da janela de ajuste e que existam na matriz.
         i_inicio = max(1, j - r)
@@ -76,7 +78,7 @@ def dtw(A, B, r=None, apenas_dist=True):
 
         for i in range(i_inicio, i_fim + 1):
 
-            # Distância local: Diferença Quadrática (Euclidiana ao Quadrado).
+            # Distância local: Quadrado da diferença.
             # Como a matriz g possui tamanho I+1, j+1 e desconsidera a linha e a coluna 0
             # (simulando índices baseados em 1 como no artigo), subtraímos 1 dos iteradores para 
             # acessar os índices originais 0-based do Python nas séries temporais. 
@@ -84,10 +86,12 @@ def dtw(A, B, r=None, apenas_dist=True):
 
             # Custos das transições com os pesos de Sakoe-Chiba (Forma Simétrica, P=0):
             # w_diagonal = 2, w_vertical = 1, w_horizontal = 1.
-            # Essa ponderação resolve o viés geométrico que favorece as diagonais, além de garantir 
-            # que o coeficiente de normalização seja sempre a constante N = I + J, independentemente 
-            # de qual for o caminho de alinhamento final, o que dispensa a necessidade de fazer Backtracking 
-            # para achar o tamanho exato de um caminho para o cálculo do custo mínimo normalizado.
+            # Essa ponderação resolve a o viés geométrico onde a diagonal seria favorecida por avançar em ambas 
+            # as séries cobrando apenas um passo de custo. Ao dobrar o peso da diagonal, a escolha do menor custo 
+            # passa a ser baseada puramente na similaridade dos dados. Além disso, garante que o coeficiente de 
+            # normalização seja sempre a constante N = I + J, independentemente de qual for o caminho de alinhamento 
+            # final, o que dispensa a necessidade de fazer Backtracking para achar o tamanho exato de um caminho para 
+            # o cálculo do custo mínimo normalizado.
             custo_diagonal   = g[i-1, j-1] + 2 * d
             custo_vertical   = g[i, j-1]   + d
             custo_horizontal = g[i-1, j]   + d
@@ -140,5 +144,57 @@ def dtw(A, B, r=None, apenas_dist=True):
 
     # No retorno:
     # - A matriz de custo retorna g[1:, 1:] descartando as barreiras sentinelas de infinito.
-    # - A lista F é invertida ([::-1]) para refletir a ordem cronológica do caminho: c(1) até c(K).
+    # - A lista F é invertida ([::-1]) para refletir a ordem cronológica do caminho.
     return D, g[1:, 1:], F[::-1] 
+
+def estimar_derivada(ST):
+    """
+    Calcula a estimativa da primeira derivada de cada elemento de uma série temporal conforme a proposta por 
+    Keogh e Pazzani (2001). Retorna um novo vetor com as derivadas de cada elemento da série temporal ao invés 
+    de seus valores brutos.
+    """
+    ST = np.asarray(ST, dtype=float)
+    n = len(ST)
+    
+    # A fórmula da derivada exige um ponto central, um anterior e um sucessor.
+    # Se a série tiver menos de 3 pontos, a janela de cálculo não existe.
+    if n < 3:
+        raise ValueError("Erro: A série temporal deve ter pelo menos 3 elementos para a estimativa da derivada.")
+        
+    ST_derivadas = np.zeros(n)
+    
+    # Vetorização com NumPy (Slicing):
+    # Faz a estimativa da derivada para todos os elementos i de 1 até n-2.
+    # Em vez de um laço 'for' explícito em Python, utiliza-se a fatiação para que a iteração ocorra no baixo nível em C.
+    # - ST[1:-1] : O equivalente a ST[i], ou seja, o central (do índice 1 até o penúltimo)
+    # - ST[:-2]  : O equivalente a ST[i-1], ou seja, o anterior (do início até o antepenúltimo)
+    # - ST[2:]   : O equivalente a ST[i+1], ou seja, o sucessor (do índice 2 até o final)
+    # Utilizam-se registradores SIMD (Single Instruction, Multiple Data) do processador, que processam vários dados em um 
+    # único ciclo de clock. A ordem de complexidade assintótica de tempo não muda, continua sendo O(N), pois todos os N 
+    # elementos da série são visitados, mas a constante assintótica é reduzida, melhorando a performance. 
+    ST_derivadas[1:-1] = ((ST[1:-1] - ST[:-2]) + ((ST[2:] - ST[:-2]) / 2.0)) / 2.0
+    
+    # Como a estimativa não é definida para o primeiro e último elementos, pois não têm anterior ou sucessor, usamos as 
+    # estimativas do segundo e do penúltimo elementos, respectivamente.
+    ST_derivadas[0] = ST_derivadas[1]
+    ST_derivadas[-1] = ST_derivadas[-2]
+    
+    return ST_derivadas
+
+def ddtw(A, B, r=None, apenas_dist=True):
+    """
+    Implementação do Derivative Dynamic Time Warping (DDTW) baseada no artigo de Keogh e Pazzani (2001).
+    Transforma as séries originais em estimativas de suas derivadas e, em seguida, aplica o DTW clássico para 
+    encontrar o melhor alinhamento.
+
+    O DTW tradicional compara apenas os valores absolutos dos dados brutos (eixo Y). Isso pode causar "singularidades" 
+    (alinhamentos irreais), onde o algoritmo tenta explicar variações locais no eixo Y através de deformações no eixo 
+    X (tempo). Por exemplo, pode parear um ponto de subida de uma série com um ponto de descida da outra apenas porque 
+    eles possuem o mesmo valor bruto no eixo Y no momento. O DDTW resolve isso comparando as derivadas (formato/tendência).
+    """
+    # 1. Pré-calculo das derivadas em tempo O(N).
+    A_derivada = estimar_derivada(A)
+    B_derivada = estimar_derivada(B)
+    
+    # 2. Aplicação do DTW para obter o alinhamento de menor custo.
+    return dtw(A_derivada, B_derivada, r=r, apenas_dist=apenas_dist)
