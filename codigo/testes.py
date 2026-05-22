@@ -2,8 +2,9 @@ import numpy as np
 
 from dtw import dtw 
 from dtw import ddtw 
+from datasetcontroller import readAndProcessDataset
 
-if __name__ == "__main__":
+def testeMock():
     serie_A = [1.5, 3.0, 4.2, 8.1, 7.0, 2.5]
     serie_B = [1.5, 3.0, 4.2, 8.1, 7.0, 2.5]
     
@@ -62,3 +63,36 @@ if __name__ == "__main__":
     print(caminho_ddtw)
     print("Análise DDTW: Alinhamento feição a feição, pela forma geral, correto. Os picos centrais foram " 
           "pareados em (2, 2) por meio de suas derivadas.")
+
+def testeBase():
+    train_labels, train_series, test_labels, test_series = readAndProcessDataset("Plane")
+
+    serie_A = train_series[0]
+    serie_B = train_series[1]
+    
+    janela_r = 2
+    
+    distancia, matriz_custo, caminho = dtw(
+        A=serie_A, 
+        B=serie_B, 
+        r=janela_r, 
+        apenas_dist=False
+    )
+    
+    print("=== TESTE DTW: SÉRIES DA BASE ===")
+    print(f"Série A: {serie_A}")
+    print(f"Série B: {serie_B}")
+    print(f"\nDistância Final: {distancia}")
+    
+    print("\nFunção de Correspondência F (Mapeamento):")
+    print(caminho)
+    # Esperado: [(0, 0), (1, 1), (2, 2), (3, 3), (4, 4), (5, 5)]
+    
+    print("\nMatriz de Custo Acumulado (g):")
+    for linha in matriz_custo:
+        linha_formatada = ["inf" if np.isinf(v) else f"{v:4.1f}" for v in linha]
+        print("[" + ", ".join(linha_formatada) + "]")
+
+if __name__ == "__main__":
+    # testeMock()
+    testeBase()
