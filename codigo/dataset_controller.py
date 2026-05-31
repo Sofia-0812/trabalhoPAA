@@ -22,5 +22,3 @@ def readAndProcessDataset(name):
     test_series = test_df.iloc[:, 1:].values
 
     return train_labels, train_series, test_labels, test_series
-
-readAndProcessDataset("Plane")

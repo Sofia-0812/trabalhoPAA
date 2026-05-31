@@ -2,7 +2,7 @@ import numpy as np
 
 from dtw import dtw 
 from dtw import ddtw 
-from datasetcontroller import readAndProcessDataset
+from dataset_controller import readAndProcessDataset
 
 def testeMock():
     serie_A = [1.5, 3.0, 4.2, 8.1, 7.0, 2.5]
