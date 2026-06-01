@@ -28,7 +28,6 @@ def dtw(A, B, r=None, apenas_dist=True):
     if r is None:
         r = max(I, J)
 
-    # Trava de segurança:
     # O caminho de alinhamento deve terminar na coordenada (I, J). Se a diferença absoluta de 
     # tamanho entre as séries for maior que a janela r, o ponto de chegada ficará fora da área 
     # permitida (|I - J| > r), tornando o alinhamento impossível. 
@@ -44,8 +43,8 @@ def dtw(A, B, r=None, apenas_dist=True):
     # de verificações condicionais durante o laço principal para identificar bordas.
     g = np.full((I + 1, J + 1), np.inf)
 
-    # Matriz de Ponteiros para o Backtracking:
-    # O Backtracking, nesta implementação, só é necessário se o objetivo for recuperar a 
+    # Matriz de Ponteiros para o Traceback:
+    # O Traceback, nesta implementação, só é necessário se o objetivo for recuperar a 
     # Warping Function (o caminho de alinhamento). Ele não será feito caso o objetivo seja 
     # apenas encontrar o custo mínimo global (distância final), como para achar, dentre várias 
     # séries, aquela que é mais semelhante à que está sendo testada em um problema de classificação.
@@ -90,7 +89,7 @@ def dtw(A, B, r=None, apenas_dist=True):
             # as séries cobrando apenas um passo de custo. Ao dobrar o peso da diagonal, a escolha do menor custo 
             # passa a ser baseada puramente na similaridade dos dados. Além disso, garante que o coeficiente de 
             # normalização seja sempre a constante N = I + J, independentemente de qual for o caminho de alinhamento 
-            # final, o que dispensa a necessidade de fazer Backtracking para achar o tamanho exato de um caminho para 
+            # final, o que dispensa a necessidade de fazer Traceback para achar o tamanho exato de um caminho para 
             # o cálculo do custo mínimo normalizado.
             custo_diagonal   = g[i-1, j-1] + 2 * d
             custo_vertical   = g[i, j-1]   + d
@@ -103,7 +102,7 @@ def dtw(A, B, r=None, apenas_dist=True):
             g[i, j] = custo_minimo
 
             # Anota a decisão localmente ótima tomada para não ter que recalcular durante a etapa de reconstrução 
-            # do caminho (Backtracking).
+            # do caminho (Traceback).
             # Legenda: 0 (Diagonal), 1 (Vertical), 2 (Horizontal).
             if not apenas_dist:
                 if custo_minimo == custo_diagonal:
@@ -124,7 +123,7 @@ def dtw(A, B, r=None, apenas_dist=True):
     if apenas_dist:
         return D
 
-    # 6. Backtracking (Reconstrução da Função de Correspondência F): 
+    # 6. Traceback (Reconstrução da Função de Correspondência F): 
     # F mapeia o pareamento entre as séries. Começamos no ponto final (I, J) e percorremos o caminho inverso utilizando 
     # a matriz de direções preenchida na etapa de ida.
     F = [(I-1, J-1)] 
@@ -133,7 +132,7 @@ def dtw(A, B, r=None, apenas_dist=True):
     while i > 1 or j > 1:
         passo = direcoes[i, j]
         if passo == -1: 
-            raise ValueError(f"Erro de Backtracking: Tentativa de acessar célula não calculada em i={i}, j={j}.")
+            raise ValueError(f"Erro de Traceback: Tentativa de acessar célula não calculada em i={i}, j={j}.")
         elif passo == 0:     # Veio da diagonal (g[i-1, j-1])
             i, j = i-1, j-1
         elif passo == 1:   # Veio da vertical (g[i, j-1])
