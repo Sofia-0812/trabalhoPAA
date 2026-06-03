@@ -235,12 +235,12 @@ def ler_e_processar_dataset(nome_dataset, caminho_base="datasets"):
     if not dataset_dir.exists():
         raise FileNotFoundError(f"Erro: O diretório '{dataset_dir}' não foi encontrado.")
     
-    # Carrega o conjunto de TREINO
+    # Carrega o conjunto de treino
     train_df = pd.read_csv(dataset_dir / f"{nome_dataset}_TRAIN.tsv", sep='\t', header=None)
     y_treino = train_df.iloc[:, 0].values
     X_treino = train_df.iloc[:, 1:].values
     
-    # Carrega o conjunto de TESTE
+    # Carrega o conjunto de teste
     test_df = pd.read_csv(dataset_dir / f"{nome_dataset}_TEST.tsv", sep='\t', header=None)
     y_teste = test_df.iloc[:, 0].values
     X_teste = test_df.iloc[:, 1:].values
@@ -263,7 +263,7 @@ def classificador_1nn(X_treino, y_treino, X_teste, y_teste, func_distancia, r_po
     # Loop por cada série do arquivo de teste
     for i, serie_teste in enumerate(X_teste):
         menor_dist = float('inf')
-        classe_predita = -1
+        classe_predita = None
         
         # Varre comparando com todas as séries de treino
         for j, serie_treino in enumerate(X_treino):
@@ -292,28 +292,21 @@ def classificador_1nn(X_treino, y_treino, X_teste, y_teste, func_distancia, r_po
 def medir_tempo_e_acuracia(X_treino, y_treino, X_teste, y_teste, func_distancia, r_porcentagem=None, num_execucoes=3):
     """
     Executa o classificador Múltiplas vezes para extrair a média e o desvio padrão 
-    do tempo médio de execução de uma série em determinada base de dados.
-    Como o algoritmo 1-NN com DTW é determinístico, a acurácia se mantém.
+    do tempo de execução. Como o algoritmo 1-NN com DTW é determinístico, a acurácia se mantém.
     """
-    tempos_por_serie = []
+    tempos = []
     acuracia = 0
-    qtd_series_teste = len(X_teste)
     
     for execucao in range(num_execucoes):
         inicio = time.perf_counter()
         acuracia = classificador_1nn(X_treino, y_treino, X_teste, y_teste, func_distancia, r_porcentagem)
         fim = time.perf_counter()
         
-        # Calcula o tempo total da execução
-        tempo_total_execucao = fim - inicio
+        tempos.append(fim - inicio)
         
-        # Divide pelo número de séries de teste para achar o tempo médio de uma classificação
-        tempo_uma_serie = tempo_total_execucao / qtd_series_teste
-        
-        tempos_por_serie.append(tempo_uma_serie)
-        
-    tempo_medio = np.mean(tempos_por_serie)
-    tempo_std = np.std(tempos_por_serie)
+    tempo_medio = np.mean(tempos)
+    # tempo_std = np.std(tempos, ddof=1) # Desvio Padrão Amostral
+    tempo_std = np.std(tempos)
     
     return acuracia, tempo_medio, tempo_std
 
@@ -334,8 +327,11 @@ def rodar_experimentos(lista_datasets):
         print(f"\n[{dataset_nome}] Carregando base de dados...")
         try:
             y_treino, X_treino, y_teste, X_teste = ler_e_processar_dataset(dataset_nome, caminho_base="datasets")
+
+            n_teste = len(X_teste)
+            n_treino = len(X_treino)
             
-            print(f"[{dataset_nome}] Séries de Treino: {len(X_treino)} | Teste: {len(X_teste)}")
+            print(f"[{dataset_nome}] Séries de Treino: {n_treino} | Teste: {n_teste}")
 
             print(f"[{dataset_nome}] 1. Avaliando DTW (Livre)...")
             acc_dtw, tempo_dtw, std_dtw = medir_tempo_e_acuracia(
@@ -360,28 +356,30 @@ def rodar_experimentos(lista_datasets):
             # Anota no log
             resultados.append({
                 'Dataset': dataset_nome,
-                'Acc_DTW_Livre': round(acc_dtw, 4),
-                'Tempo/Serie_DTW_Livre(s)': round(tempo_dtw, 4),
-                'Std_DTW_Livre': round(std_dtw, 4),
+                'NumTeste': n_teste,
+                'NumTreino': n_treino,
+                'Acc_DTW_Livre': acc_dtw,
+                'Tempo_DTW_Livre(s)': tempo_dtw,
+                'Std_DTW_Livre': std_dtw,
+
+                'Acc_DTW_Janela10%': acc_dtw_janela,
+                'Tempo_DTW_Janela10%(s)': tempo_dtw_janela,
+                'Std_DTW_Janela10%': std_dtw_janela,
                 
-                'Acc_DTW_Janela10%': round(acc_dtw_janela, 4),
-                'Tempo/Serie_DTW_Janela10%(s)': round(tempo_dtw_janela, 4),
-                'Std_DTW_Janela10%': round(std_dtw_janela, 4),
+                'Acc_DDTW_Livre': acc_ddtw,
+                'Tempo_DDTW_Livre(s)': tempo_ddtw,
+                'Std_DDTW_Livre': std_ddtw,
                 
-                'Acc_DDTW_Livre': round(acc_ddtw, 4),
-                'Tempo/Serie_DDTW_Livre(s)': round(tempo_ddtw, 4),
-                'Std_DDTW_Livre': round(std_ddtw, 4),
-                
-                'Acc_DDTW_Janela10%': round(acc_ddtw_janela, 4),
-                'Tempo/Serie_DDTW_Janela10%(s)': round(tempo_ddtw_janela, 4),
-                'Std_DDTW_Janela10%': round(std_ddtw_janela, 4)
+                'Acc_DDTW_Janela10%': acc_ddtw_janela,
+                'Tempo_DDTW_Janela10%(s)': tempo_ddtw_janela,
+                'Std_DDTW_Janela10%': std_ddtw_janela,
             })
             
             print(f"[{dataset_nome}] 5. RESULTADOS:")
-            print(f"    DTW  (Livre)  | Acc: {acc_dtw:.4%} (Erro: {1-acc_dtw:.4f}) | Tempo/Serie: {tempo_dtw:.4f}s (±{std_dtw:.4f}s)")
-            print(f"    DTW  (Janela) | Acc: {acc_dtw_janela:.4%} (Erro: {1-acc_dtw_janela:.4f}) | Tempo/Serie: {tempo_dtw_janela:.4f}s (±{std_dtw_janela:.4f}s)")
-            print(f"    DDTW (Livre)  | Acc: {acc_ddtw:.4%} (Erro: {1-acc_ddtw:.4f}) | Tempo/Serie: {tempo_ddtw:.4f}s (±{std_ddtw:.4f}s)")
-            print(f"    DDTW (Janela) | Acc: {acc_ddtw_janela:.4%} (Erro: {1-acc_ddtw_janela:.4f}) | Tempo/Serie: {tempo_ddtw_janela:.4f}s (±{std_ddtw_janela:.4f}s)")
+            print(f"    DTW  (Livre)  | Acc: {acc_dtw:.4%} (Erro: {1-acc_dtw:.4f}) | Tempo: {tempo_dtw:.4f}s (±{std_dtw:.4f}s)")
+            print(f"    DTW  (Janela) | Acc: {acc_dtw_janela:.4%} (Erro: {1-acc_dtw_janela:.4f}) | Tempo: {tempo_dtw_janela:.4f}s (±{std_dtw_janela:.4f}s)")
+            print(f"    DDTW (Livre)  | Acc: {acc_ddtw:.4%} (Erro: {1-acc_ddtw:.4f}) | Tempo: {tempo_ddtw:.4f}s (±{std_ddtw:.4f}s)")
+            print(f"    DDTW (Janela) | Acc: {acc_ddtw_janela:.4%} (Erro: {1-acc_ddtw_janela:.4f}) | Tempo: {tempo_ddtw_janela:.4f}s (±{std_ddtw_janela:.4f}s)")
             
         except Exception as e:
             print(f"[{dataset_nome}] ERRO AO PROCESSAR: {e}")
@@ -402,39 +400,39 @@ def rodar_experimentos(lista_datasets):
 if __name__ == "__main__":
     
     bases_de_dados = [
-    # "HandOutlines",
-    # "Haptics",
-    # "Herring",
-    # "InlineSkate",
-    # "InsectWingbeatSound",
-    # "ItalyPowerDemand",
-    # "LargeKitchenAppliances",
-    # "Lightning2",
-    # "Lightning7",
-    # "Mallat",
-    # "Meat",
-    # "MedicalImages",
-    # "MiddlePhalanxOutlineAgeGroup",
-    # "MiddlePhalanxOutlineCorrect",
-    # "MiddlePhalanxTW",
-    # "MoteStrain",
-    # "NonInvasiveFetalECGThorax1",
-    # "NonInvasiveFetalECGThorax2",
-    # "OliveOil",
-    # "OSULeaf",
-    # "PhalangesOutlinesCorrect",
-    # "Phoneme",
-    # "Plane",
-    # "ProximalPhalanxOutlineAgeGroup",
-    # "ProximalPhalanxOutlineCorrect",
-    # "ProximalPhalanxTW",
-    # "RefrigerationDevices",
-    # "ScreenType",
-    # "ShapeletSim",
-    # "ShapesAll",
-    # "SmallKitchenAppliances",
-    # "SonyAIBORobotSurface1",
-]
+     "HandOutlines",
+     "Haptics",
+     "Herring",
+     "InlineSkate",
+     "InsectWingbeatSound",
+     "ItalyPowerDemand",
+     "LargeKitchenAppliances",
+     "Lightning2",
+     "Lightning7",
+     "Mallat",
+     "Meat",
+     "MedicalImages",
+     "MiddlePhalanxOutlineAgeGroup",
+     "MiddlePhalanxOutlineCorrect",
+     "MiddlePhalanxTW",
+     "MoteStrain",
+     "NonInvasiveFetalECGThorax1",
+     "NonInvasiveFetalECGThorax2",
+     "OliveOil",
+     "OSULeaf",
+     "PhalangesOutlinesCorrect",
+     "Phoneme",
+     "Plane",
+     "ProximalPhalanxOutlineAgeGroup",
+     "ProximalPhalanxOutlineCorrect",
+     "ProximalPhalanxTW",
+     "RefrigerationDevices",
+     "ScreenType",
+     "ShapeletSim",
+     "ShapesAll",
+     "SmallKitchenAppliances",
+     "SonyAIBORobotSurface1",
+    ]
     
     if len(bases_de_dados) > 0:
         rodar_experimentos(bases_de_dados)
