@@ -2,6 +2,7 @@ def classificador_1nn(treino_classes, treino_series, teste_classes, teste_series
     #inicialmente definimos a métrica como dtw
     """
     Classificador 1-NN 
+    obs: é importante depois criar uma função antes chamada normalização (ou algo do tipo) para normalizar as séries  - z normalização
     """
     acertos = 0 #aqui temos um contador global que fará a contagem dos acertos 
     total_teste = len(teste_classes) #aqui faço a contagem das linhas da base de dados teste
