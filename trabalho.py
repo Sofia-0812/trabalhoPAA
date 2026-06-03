@@ -402,11 +402,39 @@ def rodar_experimentos(lista_datasets):
 if __name__ == "__main__":
     
     bases_de_dados = [
-        # "CinCECGTorso", 
-        # "Computers", 
-        # "CricketX",
-        # Adicione os outros nomes exatos das bases aqui...
-    ]
+    # "HandOutlines",
+    # "Haptics",
+    # "Herring",
+    # "InlineSkate",
+    # "InsectWingbeatSound",
+    # "ItalyPowerDemand",
+    # "LargeKitchenAppliances",
+    # "Lightning2",
+    # "Lightning7",
+    # "Mallat",
+    # "Meat",
+    # "MedicalImages",
+    # "MiddlePhalanxOutlineAgeGroup",
+    # "MiddlePhalanxOutlineCorrect",
+    # "MiddlePhalanxTW",
+    # "MoteStrain",
+    # "NonInvasiveFetalECGThorax1",
+    # "NonInvasiveFetalECGThorax2",
+    # "OliveOil",
+    # "OSULeaf",
+    # "PhalangesOutlinesCorrect",
+    # "Phoneme",
+    # "Plane",
+    # "ProximalPhalanxOutlineAgeGroup",
+    # "ProximalPhalanxOutlineCorrect",
+    # "ProximalPhalanxTW",
+    # "RefrigerationDevices",
+    # "ScreenType",
+    # "ShapeletSim",
+    # "ShapesAll",
+    # "SmallKitchenAppliances",
+    # "SonyAIBORobotSurface1",
+]
     
     if len(bases_de_dados) > 0:
         rodar_experimentos(bases_de_dados)
