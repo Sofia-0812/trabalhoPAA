@@ -7,10 +7,10 @@ Professor: Alexei Machado
 Trabalho de Implementação: Interface Gráfica e Motores de Alinhamento DTW / DDTW
 
 Configuração para os Experimentos:
-- Processador: 
-- Memória RAM: 
-- Sistema Operacional: 
-- Software/Ambiente: 
+- Processador: 12th Gen Intel(R) Core(TM) i5-1235U
+- Memória RAM: 8GB
+- Sistema Operacional: PopOS 24.04
+- Software/Ambiente:
 """
 
 import time
