@@ -1,0 +1,14 @@
+# Ambiente virtual
+venv/
+
+# Cache do Python
+__pycache__/
+**/__pycache__/
+
+# Arquivos compilados do Python
+*.pyc
+*.pyo
+*.pyd
+
+# macOS
+.DS_Store
