@@ -7,16 +7,10 @@ Professor: Alexei Machado
 Trabalho de Implementação: Interface Gráfica e Motores de Alinhamento DTW / DDTW + Classificador 
 
 Integrantes: 
-Lucas Fernandes Marinho;
-Matheus Felipe Rocha Viana;
-Sofia Grossi Vieira Santos;
-Talita Justo Fernandes. 
-
-Configuração para os Experimentos:
-- Processador: 12th Gen Intel(R) Core(TM) i5-1235U
-- Memória RAM: 8GB
-- Sistema Operacional: PopOS 24.04
-- Software/Ambiente:
+ - Lucas Fernandes Marinho
+ - Matheus Felipe Rocha Viana
+ - Sofia Grossi Vieira Santos
+ - Talita Justo Fernandes
 """
 import time
 import numpy as np
@@ -24,8 +18,6 @@ import pandas as pd
 from pathlib import Path
 from numba import njit
 import os
-import tkinter as tk
-from tkinter import ttk, messagebox
 
 # PARTE 1: ALGORITMOS DTW E DDTW
 
@@ -137,7 +129,7 @@ def dtw_caminho(A, B, r = -1):
     # Cálculo da Distância Final Normalizada (Time-normalized distance):
     # Como a forma simétrica garante a constante N = I + J, dividimos o custo global acumulado na última célula 
     # g[I, J] por essa constante. A raiz quadrada é extraída para reverter a elevação ao quadrado feita no cálculo
-    # da distância local d(i,j). A divisão ocorre DENTRO da raiz quadrada para representar o Root Mean Square real.
+    # da distância local d(i,j).
     D = np.sqrt(g[I, J]) / (I + J)
 
     # Traceback (Reconstrução da Função de Correspondência F): 
@@ -219,7 +211,6 @@ def dtw_distancia(A, B, r = -1):
 
             g[i, j] = min(custo_diagonal, custo_vertical, custo_horizontal)
 
-    # Divisão pelo peso N=(I+J) dentro da raiz quadrada
     return np.sqrt(g[I, J]) / (I + J)
 
 @njit
@@ -243,7 +234,7 @@ def estimar_derivada(ST):
         ST_derivadas[i] = ((ST[i] - ST[i-1]) + ((ST[i+1] - ST[i-1]) / 2.0)) / 2.0
     
     # Como a estimativa não é definida para o primeiro e último elementos, pois não têm anterior ou sucessor, usamos as 
-    # estimativas do segundo e do penúltimo elementos, respectively.
+    # estimativas do segundo e do penúltimo elementos, respectivamente.
     ST_derivadas[0] = ST_derivadas[1]
     ST_derivadas[-1] = ST_derivadas[-2]
     
@@ -293,7 +284,7 @@ def processamento_dataset(nome_dataset, caminho_base="datasets"):
     diretorio_dataset = Path(caminho_base) / nome_dataset
     
     if not diretorio_dataset.exists():
-        raise FileNotFoundError(f"Erro: O diretorio '{diretorio_dataset}' nao foi encontrado.")
+        raise FileNotFoundError(f"Erro: O diretório '{diretorio_dataset}' não foi encontrado.")
     
     # Carrega o conjunto de treino
     treino = pd.read_csv(diretorio_dataset / f"{nome_dataset}_TRAIN.tsv", sep='\t', header=None)
