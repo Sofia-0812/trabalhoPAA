@@ -1,3 +1,23 @@
+"""
+PUC Minas - Pontifícia Universidade Católica de Minas Gerais
+ICEI - Curso de Ciência da Computação
+Disciplina: Projeto e Análise de Algoritmos
+Professor: Alexei Machado
+
+Trabalho de Implementação: Interface Gráfica e Motores de Alinhamento DTW / DDTW + Classificador 
+
+Integrantes: 
+Lucas Fernandes Marinho;
+Matheus Felipe Rocha Viana;
+Sofia Grossi Vieira Santos;
+Talita Justo Fernandes. 
+
+Configuração para os Experimentos:
+- Processador: 12th Gen Intel(R) Core(TM) i5-1235U
+- Memória RAM: 8GB
+- Sistema Operacional: PopOS 24.04
+- Software/Ambiente:
+"""
 import time
 import numpy as np
 import pandas as pd
@@ -117,8 +137,8 @@ def dtw_caminho(A, B, r = -1):
     # Cálculo da Distância Final Normalizada (Time-normalized distance):
     # Como a forma simétrica garante a constante N = I + J, dividimos o custo global acumulado na última célula 
     # g[I, J] por essa constante. A raiz quadrada é extraída para reverter a elevação ao quadrado feita no cálculo
-    # da distância local d(i,j).
-    D = np.sqrt(g[I, J]) / (I + J)
+    # da distância local d(i,j). A divisão ocorre DENTRO da raiz quadrada para representar o Root Mean Square real.
+    D = np.sqrt(g[I, J] / (I + J))
 
     # Traceback (Reconstrução da Função de Correspondência F): 
     # F mapeia o pareamento entre as séries. Começamos no ponto final (I, J) e percorremos o caminho inverso utilizando 
@@ -199,7 +219,8 @@ def dtw_distancia(A, B, r = -1):
 
             g[i, j] = min(custo_diagonal, custo_vertical, custo_horizontal)
 
-    return np.sqrt(g[I, J]) / (I + J)
+    # Divisão pelo peso N=(I+J) dentro da raiz quadrada
+    return np.sqrt(g[I, J] / (I + J))
 
 @njit
 def estimar_derivada(ST):
@@ -521,11 +542,11 @@ class AplicacaoDTW(tk.Tk):
         self.spin_janela.grid(row=0, column=5, padx=2, pady=5)
         ttk.Label(painel_controle, text="%").grid(row=0, column=6, padx=2, pady=5)
         
-        ttk.Label(painel_controle, text="Série 1 (Teste):").grid(row=1, column=0, padx=5, pady=5, sticky=tk.W)
+        ttk.Label(painel_controle, text="Série A (Teste):").grid(row=1, column=0, padx=5, pady=5, sticky=tk.W)
         self.cb_serie1 = ttk.Combobox(painel_controle, textvariable=self.serie1_selecionada, width=22, state="readonly")
         self.cb_serie1.grid(row=1, column=1, padx=5, pady=5, sticky=tk.W)
         
-        ttk.Label(painel_controle, text="Série 2 (Treino):").grid(row=1, column=2, padx=5, pady=5, sticky=tk.W)
+        ttk.Label(painel_controle, text="Série B (Treino):").grid(row=1, column=2, padx=5, pady=5, sticky=tk.W)
         self.cb_serie2 = ttk.Combobox(painel_controle, textvariable=self.serie2_selecionada, width=22, state="readonly")
         self.cb_serie2.grid(row=1, column=3, padx=5, pady=5, sticky=tk.W)
         
@@ -613,6 +634,10 @@ class AplicacaoDTW(tk.Tk):
             
         A = self.X_teste[idx_s1]
         B = self.X_treino[idx_s2]
+
+        # Recupera as classes para exibição nos gráficos
+        classe_a = self.y_teste[idx_s1]
+        classe_b = self.y_treino[idx_s2]
         
         r = int(max(len(A), len(B)) * r_porcent) if r_porcent else -1
 
@@ -624,10 +649,10 @@ class AplicacaoDTW(tk.Tk):
             D_ddtw, g_ddtw, F_ddtw = ddtw_caminho(A, B, r=r)
 
             self.after(50, lambda: (
-                self.desenhar_figura_1_em(self.canvas_dtw_fig1, A, B, F_dtw, idx_s1, idx_s2, "DTW"),
-                self.desenhar_figura_2_em(self.canvas_dtw_fig2, g_dtw, F_dtw),
-                self.desenhar_figura_1_em(self.canvas_ddtw_fig1, A, B, F_ddtw, idx_s1, idx_s2, "DDTW"),
-                self.desenhar_figura_2_em(self.canvas_ddtw_fig2, g_ddtw, F_ddtw),
+                self.desenhar_figura_1_em(self.canvas_dtw_fig1, A, B, F_dtw, idx_s1, idx_s2, "DTW", classe_a, classe_b),
+                self.desenhar_figura_2_em(self.canvas_dtw_fig2, g_dtw, F_dtw, D_dtw),
+                self.desenhar_figura_1_em(self.canvas_ddtw_fig1, A, B, F_ddtw, idx_s1, idx_s2, "DDTW", classe_a, classe_b),
+                self.desenhar_figura_2_em(self.canvas_ddtw_fig2, g_ddtw, F_ddtw, D_ddtw),
             ))
 
         else:
@@ -640,11 +665,11 @@ class AplicacaoDTW(tk.Tk):
                 D, g, F = ddtw_caminho(A, B, r=r)
 
             self.after(50, lambda: (
-                self.desenhar_figura_1(A, B, F, idx_s1, idx_s2),
-                self.desenhar_figura_2(g, F),
+                self.desenhar_figura_1(A, B, F, idx_s1, idx_s2, classe_a, classe_b),
+                self.desenhar_figura_2(g, F, D),
             ))
 
-    def desenhar_figura_1_em(self, canvas, A, B, F, idx_a, idx_b, label):
+    def desenhar_figura_1_em(self, canvas, A, B, F, idx_a, idx_b, label, classe_a=None, classe_b=None):
         canvas.delete("all")
         canvas.update_idletasks()
 
@@ -690,16 +715,18 @@ class AplicacaoDTW(tk.Tk):
             pts_a.extend(calc_coords_a(i))
         if len(pts_a) >= 4:
             canvas.create_line(pts_a, fill="#0033AA", width=2)
-        canvas.create_text(margem_x, 12, text=f"Série X - Teste [ID {idx_a}] ({label})", fill="#0033AA", anchor=tk.W, font=("Arial", 9, "bold"))
+        # Label Série A: topo do canvas, mostra ID e classe
+        canvas.create_text(margem_x, 12, text=f"Série A - Teste [ID {idx_a}] | Classe {classe_a}", fill="#0033AA", anchor=tk.W, font=("Arial", 9, "bold"))
 
         pts_b = []
         for j in range(len(B)):
             pts_b.extend(calc_coords_b(j))
         if len(pts_b) >= 4:
             canvas.create_line(pts_b, fill="#CC1111", width=2)
-        canvas.create_text(margem_x, altura_subpainel + 12, text=f"Série Y - Treino [ID {idx_b}] (Referência)", fill="#CC1111", anchor=tk.W, font=("Arial", 9, "bold"))
+        # Label Série B: rodapé do canvas, mostra ID e classe
+        canvas.create_text(margem_x, H - 12, text=f"Série B - Treino [ID {idx_b}] | Classe {classe_b}", fill="#CC1111", anchor=tk.W, font=("Arial", 9, "bold"))
 
-    def desenhar_figura_2_em(self, canvas, g, F):
+    def desenhar_figura_2_em(self, canvas, g, F, D):
         canvas.delete("all")
         canvas.update_idletasks()
 
@@ -713,48 +740,35 @@ class AplicacaoDTW(tk.Tk):
         passo_i = max(1, I // 40)
         passo_j = max(1, J // 40)
 
-        bloco_w = (W - 2 * margem) / (J // passo_j if J // passo_j > 0 else 1)
-        bloco_h = (H - 2 * margem) / (I // passo_i if I // passo_i > 0 else 1)
+        largura_util = W - 2 * margem
+        altura_util = H - 2 * margem
 
-        valores_finitos = g[np.isfinite(g)]
-        max_g = np.max(valores_finitos) if len(valores_finitos) > 0 else 1
-        min_g = np.min(valores_finitos) if len(valores_finitos) > 0 else 0
-        range_g = (max_g - min_g) if (max_g - min_g) != 0 else 1
-
-        for idx_i, i in enumerate(range(0, I, passo_i)):
-            for idx_j, j in enumerate(range(0, J, passo_j)):
+        for i in range(0, I, passo_i):
+            for j in range(0, J, passo_j):
                 
                 fim_i = min(i + passo_i, I)
                 fim_j = min(j + passo_j, J)
                 bloco = g[i:fim_i, j:fim_j]
                 valores_validos = bloco[np.isfinite(bloco)]
                 
-                if len(valores_validos) > 0:
-                    val = np.min(valores_validos)
-                else:
-                    val = np.inf
+                val = np.min(valores_validos) if len(valores_validos) > 0 else np.inf
                 
-                x1 = margem + idx_j * bloco_w
-                y1 = H - margem - (idx_i + 1) * bloco_h
-                x2 = x1 + bloco_w
-                y2 = y1 + bloco_h
-
-                if np.isinf(val):
-                    cor = "#111111"
-                else:
-                    intensidade = int(240 - ((val - min_g) / range_g) * 160)
-                    intensidade = max(0, min(255, intensidade))
-                    cor = f"#{intensidade:02x}{intensidade:02x}{intensidade:02x}"
-
+                x1 = margem + (j / J) * largura_util
+                y1 = H - margem - (fim_i / I) * altura_util
+                x2 = margem + (fim_j / J) * largura_util
+                y2 = H - margem - (i / I) * altura_util
+                
+                cor = "#111111" if np.isinf(val) else "#A0A0A0"
                 canvas.create_rectangle(x1, y1, x2, y2, fill=cor, outline="#EAEAEA")
-
+                
         pts_caminho = []
         for (i, j) in F:
             if i >= 0 and j >= 0:
-                idx_i = i / passo_i
-                idx_j = j / passo_j
-                cx = margem + idx_j * bloco_w + bloco_w/2
-                cy = H - margem - idx_i * bloco_h - bloco_h/2
+                perc_x = (j / (J - 1)) if J > 1 else 0
+                perc_y = (i / (I - 1)) if I > 1 else 0
+                
+                cx = margem + perc_x * largura_util
+                cy = H - margem - perc_y * altura_util
                 pts_caminho.append((cx, cy))
 
         for k in range(len(pts_caminho) - 1):
@@ -764,7 +778,8 @@ class AplicacaoDTW(tk.Tk):
         canvas.create_text(W - margem, H - 20, text="Eixo Y (Série B)", fill="black", anchor=tk.E)
         canvas.create_text(margem, 15, text="Eixo X (Série A)", fill="black", anchor=tk.W)
 
-    def desenhar_figura_1(self, A, B, F, idx_a, idx_b):
+
+    def desenhar_figura_1(self, A, B, F, idx_a, idx_b, classe_a=None, classe_b=None):
         canvas = self.canvas_fig1
         canvas.delete("all")
         canvas.update_idletasks()
@@ -811,18 +826,21 @@ class AplicacaoDTW(tk.Tk):
             pts_a.extend(calc_coords_a(i))
         if len(pts_a) >= 4:
             canvas.create_line(pts_a, fill="#0033AA", width=2)
-        canvas.create_text(margem_x, 12, text=f"Série X - Teste [ID {idx_a}] ({self.modo_algoritmo.get()})", fill="#0033AA", anchor=tk.W, font=("Arial", 10, "bold"))
+        # Label Série A: topo do canvas, mostra ID, classe e algoritmo
+        canvas.create_text(margem_x, 12, text=f"Série A - Teste [ID {idx_a}] | Classe {classe_a} ({self.modo_algoritmo.get()})", fill="#0033AA", anchor=tk.W, font=("Arial", 10, "bold"))
 
         pts_b = []
         for j in range(len(B)):
             pts_b.extend(calc_coords_b(j))
         if len(pts_b) >= 4:
             canvas.create_line(pts_b, fill="#CC1111", width=2)
-        canvas.create_text(margem_x, altura_subpainel + 12, text=f"Série Y - Treino [ID {idx_b}] (Referência)", fill="#CC1111", anchor=tk.W, font=("Arial", 10, "bold"))
+        # Label Série B: rodapé do canvas, mostra ID e classe
+        canvas.create_text(margem_x, H - 12, text=f"Série B - Treino [ID {idx_b}] | Classe {classe_b} (Referência)", fill="#CC1111", anchor=tk.W, font=("Arial", 10, "bold"))
 
-    def desenhar_figura_2(self, g, F):
+    def desenhar_figura_2(self, g, F, D):
         canvas = self.canvas_fig2
         canvas.delete("all")
+        canvas.update_idletasks()
         
         W = canvas.winfo_width()
         H = canvas.winfo_height()
@@ -834,48 +852,35 @@ class AplicacaoDTW(tk.Tk):
         passo_i = max(1, I // 40)
         passo_j = max(1, J // 40)
         
-        bloco_w = (W - 2 * margem) / (J // passo_j if J // passo_j > 0 else 1)
-        bloco_h = (H - 2 * margem) / (I // passo_i if I // passo_i > 0 else 1)
-        
-        valores_finitos = g[np.isfinite(g)]
-        max_g = np.max(valores_finitos) if len(valores_finitos) > 0 else 1
-        min_g = np.min(valores_finitos) if len(valores_finitos) > 0 else 0
-        range_g = (max_g - min_g) if (max_g - min_g) != 0 else 1
+        largura_util = W - 2 * margem
+        altura_util = H - 2 * margem
 
-        for idx_i, i in enumerate(range(0, I, passo_i)):
-            for idx_j, j in enumerate(range(0, J, passo_j)):
+        for i in range(0, I, passo_i):
+            for j in range(0, J, passo_j):
                 
                 fim_i = min(i + passo_i, I)
                 fim_j = min(j + passo_j, J)
                 bloco = g[i:fim_i, j:fim_j]
                 valores_validos = bloco[np.isfinite(bloco)]
                 
-                if len(valores_validos) > 0:
-                    val = np.min(valores_validos)
-                else:
-                    val = np.inf
+                val = np.min(valores_validos) if len(valores_validos) > 0 else np.inf
                 
-                x1 = margem + idx_j * bloco_w
-                y1 = H - margem - (idx_i + 1) * bloco_h
-                x2 = x1 + bloco_w
-                y2 = y1 + bloco_h
+                x1 = margem + (j / J) * largura_util
+                y1 = H - margem - (fim_i / I) * altura_util
+                x2 = margem + (fim_j / J) * largura_util
+                y2 = H - margem - (i / I) * altura_util
                 
-                if np.isinf(val):
-                    cor = "#111111"
-                else:
-                    intensidade = int(240 - ((val - min_g) / range_g) * 160)
-                    intensidade = max(0, min(255, intensidade))
-                    cor = f"#{intensidade:02x}{intensidade:02x}{intensidade:02x}"
-                    
+                cor = "#111111" if np.isinf(val) else "#A0A0A0"
                 canvas.create_rectangle(x1, y1, x2, y2, fill=cor, outline="#EAEAEA")
-
+                
         pts_caminho = []
         for (i, j) in F:
             if i >= 0 and j >= 0:
-                idx_i = i / passo_i
-                idx_j = j / passo_j
-                cx = margem + idx_j * bloco_w + bloco_w/2
-                cy = H - margem - idx_i * bloco_h - bloco_h/2
+                perc_x = (j / (J - 1)) if J > 1 else 0
+                perc_y = (i / (I - 1)) if I > 1 else 0
+                
+                cx = margem + perc_x * largura_util
+                cy = H - margem - perc_y * altura_util
                 pts_caminho.append((cx, cy))
             
         for k in range(len(pts_caminho) - 1):
