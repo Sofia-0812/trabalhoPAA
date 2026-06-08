@@ -7,27 +7,26 @@ Professor: Alexei Machado
 Trabalho de Implementação: Interface Gráfica e Motores de Alinhamento DTW / DDTW + Classificador 
 
 Integrantes: 
-Lucas Fernandes Marinho;
-Matheus Felipe Rocha Viana;
-Sofia Grossi Vieira Santos;
-Talita Justo Fernandes. 
-
-Configuração para os Experimentos:
+ - Lucas Fernandes Marinho
+ - Matheus Felipe Rocha Viana
+ - Sofia Grossi Vieira Santos
+ - Talita Justo Fernandes
+ 
+ Configuração para os Experimentos:
 - Processador: 12th Gen Intel(R) Core(TM) i5-1235U
 - Memória RAM: 8GB
 - Sistema Operacional: PopOS 24.04
 - Software/Ambiente:
 """
+
 import time
 import numpy as np
 import pandas as pd
 from pathlib import Path
 from numba import njit
 import os
-import tkinter as tk
-from tkinter import ttk, messagebox
 
-# PARTE 1: ALGORITMOS DTW E DDTW
+# ALGORITMOS DTW E DDTW
 
 def dtw_caminho(A, B, r = -1):
     """
@@ -67,7 +66,7 @@ def dtw_caminho(A, B, r = -1):
     # O Traceback, nesta implementação, só é necessário se o objetivo for recuperar a 
     # Warping Function (caminho de alinhamento). Ele não será feito caso o objetivo seja apenas 
     # encontrar o custo mínimo global (distância final), como para achar, dentre várias séries, 
-    # aquela que é mais semelhante à que está sendo testada em um problema de classificação.
+    # aquela que é mais semelhante à que está sendo testada em um problem de classificação.
     # Portanto, a matriz de direções e a etapa de traceback só são incluídas nessa função 
     # dtw_caminho, que será usada quando se quer recuperar o caminho, como na interface, e não
     # na função dtw_distancia, que será usada para a tarefa de classificação.
@@ -124,7 +123,7 @@ def dtw_caminho(A, B, r = -1):
             custo_min = min(custo_diagonal, custo_vertical, custo_horizontal)
             g[i, j] = custo_min
 
-            # Anota a decisão localmente ótima tomada para não ter que recalcular durante a etapa de reconstrução 
+            # Anota a decision localmente ótima tomada para não ter que recalcular durante a etapa de reconstrução 
             # do caminho (Traceback).
             # Legenda: 0 (Diagonal), 1 (Vertical), 2 (Horizontal).
             if custo_min == custo_diagonal:
@@ -137,8 +136,8 @@ def dtw_caminho(A, B, r = -1):
     # Cálculo da Distância Final Normalizada (Time-normalized distance):
     # Como a forma simétrica garante a constante N = I + J, dividimos o custo global acumulado na última célula 
     # g[I, J] por essa constante. A raiz quadrada é extraída para reverter a elevação ao quadrado feita no cálculo
-    # da distância local d(i,j). A divisão ocorre DENTRO da raiz quadrada para representar o Root Mean Square real.
-    D = np.sqrt(g[I, J] / (I + J))
+    # da distância local d(i,j).
+    D = np.sqrt(g[I, J]) / (I + J)
 
     # Traceback (Reconstrução da Função de Correspondência F): 
     # F mapeia o pareamento entre as séries. Começamos no ponto final (I, J) e percorremos o caminho inverso utilizando 
@@ -219,8 +218,7 @@ def dtw_distancia(A, B, r = -1):
 
             g[i, j] = min(custo_diagonal, custo_vertical, custo_horizontal)
 
-    # Divisão pelo peso N=(I+J) dentro da raiz quadrada
-    return np.sqrt(g[I, J] / (I + J))
+    return np.sqrt(g[I, J]) / (I + J)
 
 @njit
 def estimar_derivada(ST):
@@ -243,7 +241,7 @@ def estimar_derivada(ST):
         ST_derivadas[i] = ((ST[i] - ST[i-1]) + ((ST[i+1] - ST[i-1]) / 2.0)) / 2.0
     
     # Como a estimativa não é definida para o primeiro e último elementos, pois não têm anterior ou sucessor, usamos as 
-    # estimativas do segundo e do penúltimo elementos, respectively.
+    # estimativas do segundo e do penúltimo elementos, respectivamente.
     ST_derivadas[0] = ST_derivadas[1]
     ST_derivadas[-1] = ST_derivadas[-2]
     
@@ -281,7 +279,7 @@ def ddtw_distancia(A, B, r = -1):
     B_derivada = estimar_derivada(B)
     return dtw_distancia(A_derivada, B_derivada, r=r)
 
-# PARTE 2: LEITURA E PROCESSAMENTO DAS BASES DE DADOS (UCR ARCHIVE)
+# LEITURA E PROCESSAMENTO DAS BASES DE DADOS (UCR ARCHIVE)
 
 def processamento_dataset(nome_dataset, caminho_base="datasets"):
     """
@@ -293,7 +291,7 @@ def processamento_dataset(nome_dataset, caminho_base="datasets"):
     diretorio_dataset = Path(caminho_base) / nome_dataset
     
     if not diretorio_dataset.exists():
-        raise FileNotFoundError(f"Erro: O diretorio '{diretorio_dataset}' nao foi encontrado.")
+        raise FileNotFoundError(f"Erro: O diretório '{diretorio_dataset}' não foi encontrado.")
     
     # Carrega o conjunto de treino
     treino = pd.read_csv(diretorio_dataset / f"{nome_dataset}_TRAIN.tsv", sep='\t', header=None)
@@ -311,11 +309,11 @@ def processamento_dataset(nome_dataset, caminho_base="datasets"):
 
     return y_treino, X_treino, y_teste, X_teste
 
-# PARTE 3: CLASSIFICADOR 1-NN E AVALIAÇÃO
+# CLASSIFICADOR 1-NN E AVALIAÇÃO
 
-def encontrar_vizinho_mais_proximo(serie_teste, X_treino, y_treino, algoritmo_dist, janela_porcentagem = None):
+def menor_distancia(serie_teste, X_treino, y_treino, algoritmo_dist, janela_porcentagem = None):
     """
-    Função genérica que encontra o vizinho mais próximo (1-NN) para UMA única série temporal.
+    Função genérica que encontra o vizinho mais próximo (1-NN), a menor distãncia, para UMA única série temporal.
     Varre a base de treino e retorna: (índice_no_treino, classe_predita, menor_distancia)
     """
     menor_distancia = float('inf')
@@ -363,7 +361,7 @@ def classificador_1NN(X_treino, y_treino, X_teste, y_teste, algoritmo_dist, jane
                 return "TIMEOUT" 
         
         # Reaproveita a função genérica para encontrar o vizinho mais próximo desta série
-        _, classe_predita, _ = encontrar_vizinho_mais_proximo(
+        _, classe_predita, _ = menor_distancia(
             serie_teste, X_treino, y_treino, algoritmo_dist, janela_porcentagem
         )
                 
@@ -446,454 +444,336 @@ def executar_experimentos(datasets, arquivo_saida, janela_porcentagem=None, num_
             print(f"[{base}] Erro ao processar: {e}")
             continue
 
-
-# ============================================================
 # INTERFACE GRÁFICA
-# ============================================================
+
+import tkinter as tk
+from tkinter import ttk
+from tkinter import messagebox
 
 def iniciar_interface():
+    """ Instancia e executa o loop principal (mainloop) da interface gráfica Tkinter. 
+    O tkinter é a biblioteca padrão do Python para criar Interfaces Gráficas de Usuário (GUI). Criar uma janela "do zero" exigiria que você escrevesse códigos complexos para conversar com o sistema operacional (Windows, Linux ou macOS), pedindo para ele desenhar pixels, gerenciar o clique do mouse e o redimensionamento da tela.
+    O Tkinter abstrai tudo isso. Ele já tem uma classe chamada Tk que representa uma janela completa e funcional. Quando você usa o Tkinter, você ganha a janela pronta e só precisa se preocupar em colocar os botões e gráficos dentro dela.
+    """
     app = AplicacaoDTW()
     app.mainloop()
 
 class AplicacaoDTW(tk.Tk):
-    def __init__(self):
-        super().__init__()
-        self.title("PUC Minas - Alinhamento Temporal de Séries (DTW/DDTW)")
-        self.geometry("1200x800")
-        self.minsize(1000, 700)
+    """
+    Classe principal que gerencia a janela, o layout e os eventos da interface 
+    gráfica para visualização interativa do alinhamento (DTW e DDTW).
+    """
+    
+    def __init__(self): 
+        """ Construtor padrão da classe. Inicializa o motor gráfico Tkinter e delega a configuração para a função inicio """
+        super().__init__() # chama a classe mãe (superclasse) 
+        self.inicio()   # Invoca a nossa rotina personalizada de inicialização do programa
+
+    def inicio(self):
+        """ Executa o setup inicial das dimensões da tela, títulos, variáveis reativas e componentes """
+        self.title("PUC Minas - Alinhamento Temporal de Séries (DTW/DDTW)") # aqui colocamos o título da barra superior 
+        self.geometry("1200x800") # geometry define o tamanho inicial com que o programa vai abrir na tela (1200 pixels de largura por 800 de altura)
+        self.minsize(1000, 700) # minsize trava o tamanho mínimo. Isso impede que o usuário diminua tanto a tela a ponto de esmagar e bugar os gráficos
         
-        self.dataset_selecionado = tk.StringVar()
-        self.serie1_selecionada = tk.StringVar()
-        self.serie2_selecionada = tk.StringVar()
-        self.modo_algoritmo = tk.StringVar(value="DTW")
-        self.usa_janela = tk.BooleanVar(value=False)
-        self.valor_janela = tk.StringVar(value="10")
+        # Variáveis reativas do Tkinter (StringVars e BooleanVars). 
+        # Permitem que os valores inseridos na tela sejam atualizados automaticamente e recuperados com facilidade.
+        self.dataset_selecionado = tk.StringVar() # aqui vai guardar a base de dados selecionada
+        self.serieA_selecionada = tk.StringVar()  # aqui guarda o identificador textual da série A escolhida
+        self.serieB_selecionada = tk.StringVar()  # aqui guarda (...)série B escolhida
+        self.modo_algoritmo = tk.StringVar(value="DTW") # modo do algoritmo - dtw ou ddtw 
+        self.usa_janela = tk.BooleanVar(value=False) # Define se a janela de restrição está ligada/desligada por padrão
+        self.valor_janela = tk.StringVar(value="10") # guarda a porcentagem. OBS: já começa em 10%
         
+        # Estruturas para armazenar as séries temporais carregadas na memória
         self.X_treino, self.y_treino = None, None
         self.X_teste, self.y_teste = None, None
         
-        self.criar_componentes()
-        self.detectar_datasets_disponiveis()
+        # Constrói os painéis e botões, e então procura as bases de dados locais
+        self.componentes() # vamos construir os elements gráficos da tela
+        self.bases_disponiveis() # vamos mapear as bases disponíveis aqui na pasta datasets
 
-    def detectar_datasets_disponiveis(self):
-        caminho_datasets = Path("datasets")
-        if not caminho_datasets.exists():
-            try:
-                caminho_datasets.mkdir(parents=True, exist_ok=True)
-            except:
-                pass
-            self.cb_dataset['values'] = ["Crie a pasta 'datasets'"]
+
+    def bases_disponiveis(self):
+        """ Inspeciona o diretório raiz procurando pela pasta 'datasets'. Filtra apenas subpastas que contêm arquivos TSV válidos """
+        
+        caminho = Path("datasets") # Aponta para o diretório local onde devem estar os conjuntos de dados
+        if not caminho.exists(): # Verifica fisicamente se a pasta existe no armazenamento do computador
+            print("Caminho datasets não encontrado, verifique!!") 
             return
 
-        pastas_validas = []
-        for pasta in caminho_datasets.iterdir():
-            if pasta.is_dir():
-                if list(pasta.glob("*_TRAIN.tsv")) or list(pasta.glob("*_TEST.tsv")):
-                    pastas_validas.append(pasta.name)
+        pastas_validas = [] # Inicializa uma lista temporária para acumular os nomes das bases de dados válidas
+        for pasta in caminho.iterdir(): # Itera por todos os elementos (arquivos e pastas) contidos dentro da pasta 'datasets'
+            if pasta.is_dir(): # Garante que o item que estamos olhando no momento é realmente um diretório (uma subpasta)
+                # Verifica se a pasta possui conjuntos de Treino ou Teste
+                if list(pasta.glob("*_TRAIN.tsv")) or list(pasta.glob("*_TEST.tsv")): # Procure dentro dessa subpasta qualquer arquivo cujo nome termine em _TRAIN.tsv ou _TEST.tsv
+                    pastas_validas.append(pasta.name) # Adiciona o nome limpo da pasta na lista de opções válidas
         
-        pastas_validas.sort()
+        pastas_validas.sort() # O comando sort() pega essa lista cheia de nomes que o programa acabou de coletar e organiza tudo em ordem alfabética
         if pastas_validas:
-            self.cb_dataset['values'] = pastas_validas
-            if "HandOutlines" in pastas_validas:
-                self.dataset_selecionado.set("HandOutlines")
+            self.datasets['values'] = pastas_validas 
+            # Define "ItalyPowerDemand" como base padrão se existir, senão pega a primeira da lista. Fiz isso porque ela carrega mais fácil e é mais visual 
+            if "ItalyPowerDemand" in pastas_validas:
+                self.dataset_selecionado.set("ItalyPowerDemand") # Configura o valor padrão inicial da string reativa
             else:
-                self.dataset_selecionado.set(pastas_validas[0])
-            self.carregar_dados_interface()
+                self.dataset_selecionado.set(pastas_validas[0]) # Força a primeira pasta da lista ordenada alfabeticamente como padrão
+            self.carregar_dados_interface() 
         else:
-            self.cb_dataset['values'] = ["Nenhuma base encontrada"]
+            self.datasets['values'] = ["Nenhuma base encontrada, tente novamente"] 
 
-    def atualizar_seletores_series(self):
-        if self.X_teste is not None and self.X_treino is not None:
-            lista_teste = [f"Série {i} (Classe {self.y_teste[i]})" for i in range(len(self.X_teste))]
-            
-            opcao_automatica = "[Melhor via 1-NN]"
-            lista_treino = [opcao_automatica] + [f"Série {j} (Classe {self.y_treino[j]})" for j in range(len(self.X_treino))]
-            
-            self.cb_serie1['values'] = lista_teste
-            self.cb_serie2['values'] = lista_treino
-            
-            if len(lista_teste) > 0: 
-                self.serie1_selecionada.set(lista_teste[0])
-                
-            if len(lista_treino) > 0:
-                self.serie2_selecionada.set(lista_treino[0])
+    def componentes(self):
+        """ Cria a estrutura visual da aplicação, incluindo caixas de configurações, botões e telas para os gráficos """
+        # Criação do container principal da aba
+        self.visualizacao = ttk.Frame(self) # Cria um container - folha em branco
+        self.visualizacao.pack(fill=tk.BOTH, expand=True, padx=5, pady=5)
+        # O fill=tk.BOTH e expand=True fazem ele esticar para ocupar todo o espaço disponível. 
+        # padx e pady dão uma margem de 5 pixels nas bordas.
 
-    def criar_componentes(self):
-        self.aba_visualizacao = ttk.Frame(self)
-        self.aba_visualizacao.pack(fill=tk.BOTH, expand=True, padx=5, pady=5)
-
-        self.montar_aba_visualizacao()
-
-    def montar_aba_visualizacao(self):
-        painel_controle = ttk.LabelFrame(self.aba_visualizacao, text=" Configurações de Entrada ")
+        # Configurações
+        painel_controle = ttk.LabelFrame(self.visualizacao, text=" Configurações de Entrada ") 
         painel_controle.pack(fill=tk.X, padx=10, pady=5)
-        
+        # Aqui vamos configurar a aba configuração de entrada 
+
+        # Base de Dados
         ttk.Label(painel_controle, text="Base de Dados:").grid(row=0, column=0, padx=5, pady=5, sticky=tk.W)
-        self.cb_dataset = ttk.Combobox(painel_controle, textvariable=self.dataset_selecionado, width=22, state="readonly")
-        self.cb_dataset.grid(row=0, column=1, padx=5, pady=5, sticky=tk.W)
-        self.cb_dataset.bind("<<ComboboxSelected>>", lambda e: self.carregar_dados_interface())
+        self.datasets = ttk.Combobox(painel_controle, textvariable=self.dataset_selecionado, width=22, state="readonly") # Nomeado para self.datasets para funcionar com bases_disponiveis
+        self.datasets.grid(row=0, column=1, padx=5, pady=5, sticky=tk.W)
+        self.datasets.bind("<<ComboboxSelected>>", lambda e: self.carregar_dados_interface()) # Vincula o evento de seleção do Combobox corrigido
         
+        # Aqui estamos configurando a visualização dos tipos de algoritmo 
         ttk.Label(painel_controle, text="Algoritmo:").grid(row=0, column=2, padx=5, pady=5)
-        cb_alg = ttk.Combobox(painel_controle, textvariable=self.modo_algoritmo, values=["DTW", "DDTW", "DTW + DDTW"], width=12, state="readonly")
+        cb_alg = ttk.Combobox(painel_controle, textvariable=self.modo_algoritmo, values=["DTW", "DDTW"], width=12, state="readonly")
         cb_alg.grid(row=0, column=3, padx=5, pady=5)
         
+        # aqui estamos configurando a visualização da janela 
         ttk.Checkbutton(painel_controle, text="Janela Sakoe-Chiba", variable=self.usa_janela).grid(row=0, column=4, padx=10, pady=5)
         self.spin_janela = ttk.Spinbox(painel_controle, from_=1, to=100, width=5, textvariable=self.valor_janela)
         self.spin_janela.grid(row=0, column=5, padx=2, pady=5)
         ttk.Label(painel_controle, text="%").grid(row=0, column=6, padx=2, pady=5)
         
+        # Séries A e B
         ttk.Label(painel_controle, text="Série A (Teste):").grid(row=1, column=0, padx=5, pady=5, sticky=tk.W)
-        self.cb_serie1 = ttk.Combobox(painel_controle, textvariable=self.serie1_selecionada, width=22, state="readonly")
+        self.cb_serie1 = ttk.Combobox(painel_controle, textvariable=self.serieA_selecionada, width=22, state="readonly") # Vinculado à variável self.serieA_selecionada corrigida
         self.cb_serie1.grid(row=1, column=1, padx=5, pady=5, sticky=tk.W)
         
+        # Série B
         ttk.Label(painel_controle, text="Série B (Treino):").grid(row=1, column=2, padx=5, pady=5, sticky=tk.W)
-        self.cb_serie2 = ttk.Combobox(painel_controle, textvariable=self.serie2_selecionada, width=22, state="readonly")
+        self.cb_serie2 = ttk.Combobox(painel_controle, textvariable=self.serieB_selecionada, width=22, state="readonly") # Vinculado à variável self.serieB_selecionada corrigida
         self.cb_serie2.grid(row=1, column=3, padx=5, pady=5, sticky=tk.W)
         
-        btn_processar = ttk.Button(painel_controle, text="Calcular Alinhamento", command=self.processar_e_plotar_alinhamento)
+        # Botão Processar
+        btn_processar = ttk.Button(painel_controle, text="Calcular Alinhamento", command=self.processar_plotar_alinhamento) # Nome do comando corrigido para bater com a definição da função
         btn_processar.grid(row=1, column=4, columnspan=3, padx=20, pady=5, sticky=tk.EW)
 
-        self.painel_graficos_container = ttk.Frame(self.aba_visualizacao)
+        # 3. Containers dos Gráficos
+        self.painel_graficos_container = ttk.Frame(self.visualizacao) # Vincula o frame ao container self.visualizacao corrigido
         self.painel_graficos_container.pack(fill=tk.BOTH, expand=True, padx=10, pady=5)
 
         self.painel_graficos = ttk.Frame(self.painel_graficos_container)
         self.painel_graficos.pack(fill=tk.BOTH, expand=True)
 
+        # Gráfico 1 
         lf_fig1 = ttk.LabelFrame(self.painel_graficos, text=" Correspondência de Elementos (Figura 1) ")
         lf_fig1.pack(side=tk.LEFT, fill=tk.BOTH, expand=True, padx=5, pady=5)
         self.canvas_fig1 = tk.Canvas(lf_fig1, bg="white", highlightthickness=1, highlightbackground="#CCCCCC")
         self.canvas_fig1.pack(fill=tk.BOTH, expand=True, padx=5, pady=5)
         
+        # Gráfico 2 
         lf_fig2 = ttk.LabelFrame(self.painel_graficos, text=" Matriz de Custo Acumulado g[i,j] (Figura 2) ")
         lf_fig2.pack(side=tk.RIGHT, fill=tk.BOTH, expand=True, padx=5, pady=5)
         self.canvas_fig2 = tk.Canvas(lf_fig2, bg="#F0F0F0", highlightthickness=1, highlightbackground="#CCCCCC")
         self.canvas_fig2.pack(fill=tk.BOTH, expand=True, padx=5, pady=5)
 
-        self.painel_graficos_combinado = ttk.Frame(self.painel_graficos_container)
-
-        lf_dtw_fig1 = ttk.LabelFrame(self.painel_graficos_combinado, text=" DTW - Correspondência de Elementos ")
-        lf_dtw_fig1.grid(row=0, column=0, sticky=tk.NSEW, padx=5, pady=3)
-        self.canvas_dtw_fig1 = tk.Canvas(lf_dtw_fig1, bg="white", highlightthickness=1, highlightbackground="#CCCCCC")
-        self.canvas_dtw_fig1.pack(fill=tk.BOTH, expand=True, padx=5, pady=5)
-
-        lf_dtw_fig2 = ttk.LabelFrame(self.painel_graficos_combinado, text=" DTW - Matriz de Custo Acumulado g[i,j] ")
-        lf_dtw_fig2.grid(row=0, column=1, sticky=tk.NSEW, padx=5, pady=3)
-        self.canvas_dtw_fig2 = tk.Canvas(lf_dtw_fig2, bg="#F0F0F0", highlightthickness=1, highlightbackground="#CCCCCC")
-        self.canvas_dtw_fig2.pack(fill=tk.BOTH, expand=True, padx=5, pady=5)
-
-        lf_ddtw_fig1 = ttk.LabelFrame(self.painel_graficos_combinado, text=" DDTW - Correspondência de Elementos ")
-        lf_ddtw_fig1.grid(row=1, column=0, sticky=tk.NSEW, padx=5, pady=3)
-        self.canvas_ddtw_fig1 = tk.Canvas(lf_ddtw_fig1, bg="white", highlightthickness=1, highlightbackground="#CCCCCC")
-        self.canvas_ddtw_fig1.pack(fill=tk.BOTH, expand=True, padx=5, pady=5)
-
-        lf_ddtw_fig2 = ttk.LabelFrame(self.painel_graficos_combinado, text=" DDTW - Matriz de Custo Acumulado g[i,j] ")
-        lf_ddtw_fig2.grid(row=1, column=1, sticky=tk.NSEW, padx=5, pady=3)
-        self.canvas_ddtw_fig2 = tk.Canvas(lf_ddtw_fig2, bg="#F0F0F0", highlightthickness=1, highlightbackground="#CCCCCC")
-        self.canvas_ddtw_fig2.pack(fill=tk.BOTH, expand=True, padx=5, pady=5)
-
-        self.painel_graficos_combinado.columnconfigure(0, weight=1)
-        self.painel_graficos_combinado.columnconfigure(1, weight=1)
-        self.painel_graficos_combinado.rowconfigure(0, weight=1)
-        self.painel_graficos_combinado.rowconfigure(1, weight=1)
+    def atualizar_seletores_series(self):
+        """ Atualiza os itens internos das listas suspensas de séries com base na base carregada """
+        if self.X_teste is not None and self.X_treino is not None: # Verifica se existem dados carregados em memória antes de prosseguir
+            lista_teste = [f"Série {i} (Classe {self.y_teste[i]})" for i in range(len(self.X_teste))] # Cria strings dinâmicas identificando os IDs e classes do arquivo de teste
+            
+            opcao_automatica = "[Melhor via 1-NN]" # Define o rótulo especial para acionar o classificador automático por padrão
+            lista_treino = [opcao_automatica] + [f"Série {j} (Classe {self.y_treino[j]})" for j in range(len(self.X_treino))] # Concatena a opção automática com a lista de séries físicas do arquivo de treino
+            
+            self.cb_serie1['values'] = lista_teste # aí coloca os valores na série A
+            self.cb_serie2['values'] = lista_treino #  e aqui na série b
+            
+            if len(lista_teste) > 0: 
+                self.serieA_selecionada.set(lista_teste[0]) # aqui força a aparecer a primeira série 
+                
+            if len(lista_treino) > 0:
+                self.serieB_selecionada.set(lista_treino[0]) # e aqui o 1-nn
 
     def carregar_dados_interface(self):
-        nome = self.dataset_selecionado.get().strip()
-        if not nome or nome in ["Nenhuma base encontrada", "Crie a pasta 'datasets'"]:
-            return
+        """ Captura a string da base selecionada na interface gráfica e executa a carga de arquivos pelo Pandas """
+        nome = self.dataset_selecionado.get().strip() # tira os espaços acidententais e obtém o nome 
+        if not nome or nome in ["Nenhuma base encontrada", "Crie a pasta 'datasets'"]: 
+            return 
         try:
-            self.y_treino, self.X_treino, self.y_teste, self.X_teste = processamento_dataset(nome)
-            self.atualizar_seletores_series()
+            self.y_treino, self.X_treino, self.y_teste, self.X_teste = processamento_dataset(nome) 
+            self.atualizar_seletores_series() # Atualiza as séries visualizadas 
         except Exception as e:
-            messagebox.showerror("Erro de Arquivo", f"Não foi possível carregar o dataset:\n{e}")
+            messagebox.showerror("Erro de Arquivo", f"Não foi possível carregar o dataset, olhe novamente:\n{e}") 
 
-    def processar_e_plotar_alinhamento(self):
-        if self.X_treino is None or self.X_teste is None:
-            messagebox.showwarning("Aviso", "Por favor, carregue os dados do dataset primeiro.")
+    def processar_plotar_alinhamento(self):
+        """ Captura as opções selecionadas pelo usuário... """
+        if self.X_treino is None or self.X_teste is None: # Valida se as estruturas de dados já estão em memória antes do cálculo
+            messagebox.showwarning("Aviso", "Por favor, carregue os dados do dataset primeiro.") 
             return
             
         try:
-            idx_s1 = int(self.serie1_selecionada.get().split()[1])
-            texto_s2 = self.serie2_selecionada.get()
+            indice_serieA = int(self.serieA_selecionada.get().split()[1]) # aqui extrais o indice bruto da serie a 
+            escolha_serieB = self.serieB_selecionada.get()  # aqui extraimos o valor da serie b selecionado, porém, como tem o 1-NN não vamos deixar o índice bruto 
             
-            r_porcent = float(self.valor_janela.get()) / 100.0 if self.usa_janela.get() else None
-            modo = self.modo_algoritmo.get()
+            r_porcent = float(self.valor_janela.get()) / 100.0 if self.usa_janela.get() else None # Se a caixinha de verificação estiver ativa, converte a porcentagem em decimal
+            modo = self.modo_algoritmo.get() 
             
-            if texto_s2 == "[Melhor via 1-NN]":
-                A_temp = self.X_teste[idx_s1]
-                algoritmo_busca = ddtw_distancia if modo == "DDTW" else dtw_distancia
+            if escolha_serieB == "[Melhor via 1-NN]": 
+                A_temp = self.X_teste[indice_serieA] # Guarda temporariamente a série de teste que o usuário quer classificar
+                algoritmo_busca = ddtw_distancia if modo == "DDTW" else dtw_distancia 
                 
-                idx_s2, _, _ = encontrar_vizinho_mais_proximo(
+                # Mudado para indice_serieB para receber o retorno do 1-NN
+                indice_serieB, _, _ = menor_distancia(
                     A_temp, self.X_treino, self.y_treino, algoritmo_busca, r_porcent
-                )
+                ) # passamos os parametros e vamos esperar ele retornar o vizinho com menor distância 
             else:
-                idx_s2 = int(texto_s2.split()[1])
-                
+                 # Mudado para usar escolha_serieB (que contém o texto do combo) em vez de texto_s2
+                 indice_serieB = int(escolha_serieB.split()[1]) # caso não selecione o 1-nn vamos buscar o número da série b selecionado 
         except Exception:
-            messagebox.showwarning("Aviso", "Selecione as séries temporais válidas antes de processar.")
+            messagebox.showwarning("Aviso", "Selecione as séries temporais válidas antes de processar.") 
             return
             
-        A = self.X_teste[idx_s1]
-        B = self.X_treino[idx_s2]
+        A = self.X_teste[indice_serieA] # Carrega o array de dados da série A escolhida
+        B = self.X_treino[indice_serieB] # Carrega o array de dados da série B escolhida
 
         # Recupera as classes para exibição nos gráficos
-        classe_a = self.y_teste[idx_s1]
-        classe_b = self.y_treino[idx_s2]
+        classe_a = self.y_teste[indice_serieA]
+        classe_b = self.y_treino[indice_serieB]
         
-        r = int(max(len(A), len(B)) * r_porcent) if r_porcent else -1
+        r = int(max(len(A), len(B)) * r_porcent) if r_porcent else -1 # Transforma a porcentagem decimal em um tamanho de janela inteiro (r) baseado no comprimento das séries
 
-        if modo == "DTW + DDTW":
-            self.painel_graficos.pack_forget()
-            self.painel_graficos_combinado.pack(fill=tk.BOTH, expand=True)
+        self.painel_graficos.pack(fill=tk.BOTH, expand=True) # Exibe a moldura de contenção dos dois gráficos esticando nas direções horizontal e vertical
 
-            D_dtw, g_dtw, F_dtw = dtw_caminho(A, B, r=r)
-            D_ddtw, g_ddtw, F_ddtw = ddtw_caminho(A, B, r=r)
-
-            self.after(50, lambda: (
-                self.desenhar_figura_1_em(self.canvas_dtw_fig1, A, B, F_dtw, idx_s1, idx_s2, "DTW", classe_a, classe_b),
-                self.desenhar_figura_2_em(self.canvas_dtw_fig2, g_dtw, F_dtw, D_dtw),
-                self.desenhar_figura_1_em(self.canvas_ddtw_fig1, A, B, F_ddtw, idx_s1, idx_s2, "DDTW", classe_a, classe_b),
-                self.desenhar_figura_2_em(self.canvas_ddtw_fig2, g_ddtw, F_ddtw, D_ddtw),
-            ))
-
+        if modo == "DTW": # aqui a gente chama as funções dtw e ddtw 
+            D, g, F = dtw_caminho(A, B, r=r) 
         else:
-            self.painel_graficos_combinado.pack_forget()
-            self.painel_graficos.pack(fill=tk.BOTH, expand=True)
+            D, g, F = ddtw_caminho(A, B, r=r) 
 
-            if modo == "DTW":
-                D, g, F = dtw_caminho(A, B, r=r)
-            else:
-                D, g, F = ddtw_caminho(A, B, r=r)
+        self.after(50, lambda: (
+            self.desenhar_figura1(A, B, F, indice_serieA, indice_serieB, classe_a, classe_b), # vamos aqui chamar para desenhar as figuras 1 e 2
+            self.desenhar_figura2(g, F, D), 
+        )) # Agenda a renderização dos pixels nos Canvas em background com 50ms de delay para evitar travamentos da interface principal
 
-            self.after(50, lambda: (
-                self.desenhar_figura_1(A, B, F, idx_s1, idx_s2, classe_a, classe_b),
-                self.desenhar_figura_2(g, F, D),
-            ))
+    def desenhar_figura1(self, A, B, F, idx_a, idx_b, classe_a=None, classe_b=None):
+        """ Limpa e desenha os sinais das duas séries temporais em formato de linha contínua, conectadas pelos feixes de pareamento """
+        canvas = self.canvas_fig1 # Cria uma referência local simplificada para o Canvas da esquerda
+        canvas.delete("all") # Apaga completamente qualquer desenho, linha ou texto residual feito na rodada anterior
+        canvas.update_idletasks() # Força a interface a recalcular as dimensões geométricas reais na tela antes de desenhar
 
-    def desenhar_figura_1_em(self, canvas, A, B, F, idx_a, idx_b, label, classe_a=None, classe_b=None):
-        canvas.delete("all")
-        canvas.update_idletasks()
+        W = canvas.winfo_width() # Lê a largura atualizada em pixels do componente Canvas na janela do usuário
+        H = canvas.winfo_height() # Lê a altura atualizada em pixels do componente Canvas na janela do usuário
+        if W < 10: W, H = 500, 300 # Caso a interface gráfica ainda esteja oculta ou inicializando, injeta dimensões estáticas seguras por segurança
 
-        W = canvas.winfo_width()
-        H = canvas.winfo_height()
-        if W < 10: W, H = 500, 300
+        margem_x = 40 # Configura um recuo horizontal de 40 pixels nas bordas para as curvas não ficarem coladas nas margens da caixa
+        margem_y = 30 # Configura um recuo vertical de 30 pixels para os textos informativos superiores e inferiores não sumirem
 
-        margem_x = 40
-        margem_y = 30
+        min_a = np.min(A) # Obtém o menor valor numérico do eixo Y dentro do array da série A
+        max_a = np.max(A) # Obtém o maior valor numérico do eixo Y dentro do array da série A
+        intervalo_a = (max_a - min_a) if (max_a - min_a) != 0 else 1 # Define a amplitude da série A para realizar a normalização, protegendo contra divisão por zero
 
-        min_a = np.min(A)
-        max_a = np.max(A)
-        intervalo_a = (max_a - min_a) if (max_a - min_a) != 0 else 1
+        min_b = np.min(B) # Obtém o menor valor numérico do eixo Y dentro do array da série B
+        max_b = np.max(B) # Obtém o maior valor numérico do eixo Y dentro do array da série B
+        intervalo_b = (max_b - min_b) if (max_b - min_b) != 0 else 1 # Define a amplitude total da série B para normalização em tela
 
-        min_b = np.min(B)
-        max_b = np.max(B)
-        intervalo_b = (max_b - min_b) if (max_b - min_b) != 0 else 1
-
-        altura_subpainel = H / 2
+        altura_subpainel = H / 2 # Divide a altura total do Canvas por dois, reservando a metade superior para a série A e a metade inferior para a série B
 
         def calc_coords_a(idx):
-            idx_ajustado = max(0, min(idx, len(A) - 1))
-            x = margem_x + (idx_ajustado / max(1, len(A) - 1)) * (W - 2 * margem_x)
-            y = margem_y + (1.0 - (A[idx_ajustado] - min_a) / intervalo_a) * (altura_subpainel - 2 * margem_y)
-            return x, y
+            """ Mapeia matematicamente a coordenada indexada de um ponto da série A para posições de pixel inteiras (X, Y) na tela """
+            idx_ajustado = max(0, min(idx, len(A) - 1)) # Comprime o índice fornecido garantindo estabilidade e impedindo estouro de limites do vetor
+            x = margem_x + (idx_ajustado / max(1, len(A) - 1)) * (W - 2 * margem_x) # Distribui uniformemente os pontos da série ao longo da largura útil do Canvas
+            y = margem_y + (1.0 - (A[idx_ajustado] - min_a) / intervalo_a) * (altura_subpainel - 2 * margem_y) # Normaliza a escala e inverte o eixo Y do Tkinter
+            return x, y # Retorna os pixels calculados em formato de tupla
 
         def calc_coords_b(idx):
-            idx_ajustado = max(0, min(idx, len(B) - 1))
-            x = margem_x + (idx_ajustado / max(1, len(B) - 1)) * (W - 2 * margem_x)
-            y = altura_subpainel + margem_y + (1.0 - (B[idx_ajustado] - min_b) / intervalo_b) * (altura_subpainel - 2 * margem_y)
-            return x, y
+            """ Mapeia matematicamente a coordenada indexada de um ponto da série B para posições de pixel inteiras (X, Y) na tela """
+            idx_ajustado = max(0, min(idx, len(B) - 1)) # Garante que o índice esteja mapeado e contido no tamanho real do array B
+            x = margem_x + (idx_ajustado / max(1, len(B) - 1)) * (W - 2 * margem_x) # Calcula a posição de pixel X na tela correspondente ao passo temporal do dado
+            y = altura_subpainel + margem_y + (1.0 - (B[idx_ajustado] - min_b) / intervalo_b) * (altura_subpainel - 2 * margem_y) # Calcula a posição Y deslocando para o subpainel inferior da tela
+            return x, y # Retorna a posição mapeada em pixels
 
-        passo_render = max(1, len(F) // 150)
-        for idx_f in range(0, len(F), passo_render):
-            i, j = F[idx_f]
-            if i >= 0 and j >= 0:
-                x_a, y_a = calc_coords_a(i)
-                x_b, y_b = calc_coords_b(j)
-                canvas.create_line(x_a, y_a, x_b, y_b, fill="#DDDDDD", width=1)
+        passo_render = max(1, len(F) // 100) # Se a série for excessivamente grande, define uma taxa de amostragem para pular linhas conectores e preservar performance gráfica
+        for idx_f in range(0, len(F), passo_render): # Percorre os elementos pareados da matriz obtidos no algoritmo de alinhamento inverso
+            i, j = F[idx_f] # Extrai o par coordenado (ponto i da série A se conecta ao ponto j da série B)
+            if i >= 0 and j >= 0: # Valida que os dois índices extraídos no passo de traceback sejam positivos e válidos
+                x_a, y_a = calc_coords_a(i) # Descobre as coordenadas em pixels do ponto de origem na série A (superior)
+                x_b, y_b = calc_coords_b(j) # Descobre as coordenadas em pixels do ponto de destino na série B (inferior)
+                canvas.create_line(x_a, y_a, x_b, y_b, fill="#DDDDDD", width=1) # Cria o feixe ou linha cinza suave de sincronia temporal entre os dois pontos de dados
 
-        pts_a = []
-        for i in range(len(A)):
-            pts_a.extend(calc_coords_a(i))
-        if len(pts_a) >= 4:
-            canvas.create_line(pts_a, fill="#0033AA", width=2)
-        # Label Série A: topo do canvas, mostra ID e classe
-        canvas.create_text(margem_x, 12, text=f"Série A - Teste [ID {idx_a}] | Classe {classe_a}", fill="#0033AA", anchor=tk.W, font=("Arial", 9, "bold"))
+        pts_a = [] # Inicializa uma lista aberta para acumular coordenadas consecutivas [X1, Y1, X2, Y2...] da curva A
+        for i in range(len(A)): # Itera elemento por elemento da série de teste
+            pts_a.extend(calc_coords_a(i)) # Acrescenta os pares ordenados de pixels de forma sequencial na lista aberta
+        if len(pts_a) >= 4: # Verifica se existem pontos suficientes (mínimo de 2 pontos descritos por 4 coordenadas) para plotar uma linha
+            canvas.create_line(pts_a, fill="#0033AA", width=2) # Traça a linha contínua que desenha o sinal da Série A na cor azul escura
+        canvas.create_text(margem_x, 12, text=f"Série A - Teste [ID {idx_a}] | Classe {classe_a} ({self.modo_algoritmo.get()})", fill="#0033AA", anchor=tk.W, font=("Arial", 10, "bold")) # Renderiza o texto informativo do cabeçalho superior
 
-        pts_b = []
-        for j in range(len(B)):
-            pts_b.extend(calc_coords_b(j))
-        if len(pts_b) >= 4:
-            canvas.create_line(pts_b, fill="#CC1111", width=2)
-        # Label Série B: rodapé do canvas, mostra ID e classe
-        canvas.create_text(margem_x, H - 12, text=f"Série B - Treino [ID {idx_b}] | Classe {classe_b}", fill="#CC1111", anchor=tk.W, font=("Arial", 9, "bold"))
+        pts_b = [] # Inicializa a lista aberta para acumular as coordenadas de pixels consecutivas para o desenho da série B
+        for j in range(len(B)): # Itera por todos os passos temporais contidos na série de treino
+            pts_b.extend(calc_coords_b(j)) # Insere os pontos X e Y sequencialmente dentro da lista de desenho
+        if len(pts_b) >= 4: # Valida os dados para certificar a integridade do desenho geométrico do sinal
+            canvas.create_line(pts_b, fill="#CC1111", width=2) # Traça o desenho contínuo do sinal geométrico de referência da Série B em vermelho
+        canvas.create_text(margem_x, H - 12, text=f"Série B - Treino [ID {idx_b}] | Classe {classe_b} (Referência)", fill="#CC1111", anchor=tk.W, font=("Arial", 10, "bold")) # Insere o rodapé descritivo da série de referência
 
-    def desenhar_figura_2_em(self, canvas, g, F, D):
-        canvas.delete("all")
-        canvas.update_idletasks()
-
-        W = canvas.winfo_width()
-        H = canvas.winfo_height()
-        if W < 10: W, H = 500, 300
-
-        I, J = g.shape
-        margem = 45
-
-        passo_i = max(1, I // 40)
-        passo_j = max(1, J // 40)
-
-        largura_util = W - 2 * margem
-        altura_util = H - 2 * margem
-
-        for i in range(0, I, passo_i):
-            for j in range(0, J, passo_j):
-                
-                fim_i = min(i + passo_i, I)
-                fim_j = min(j + passo_j, J)
-                bloco = g[i:fim_i, j:fim_j]
-                valores_validos = bloco[np.isfinite(bloco)]
-                
-                val = np.min(valores_validos) if len(valores_validos) > 0 else np.inf
-                
-                x1 = margem + (j / J) * largura_util
-                y1 = H - margem - (fim_i / I) * altura_util
-                x2 = margem + (fim_j / J) * largura_util
-                y2 = H - margem - (i / I) * altura_util
-                
-                cor = "#111111" if np.isinf(val) else "#A0A0A0"
-                canvas.create_rectangle(x1, y1, x2, y2, fill=cor, outline="#EAEAEA")
-                
-        pts_caminho = []
-        for (i, j) in F:
-            if i >= 0 and j >= 0:
-                perc_x = (j / (J - 1)) if J > 1 else 0
-                perc_y = (i / (I - 1)) if I > 1 else 0
-                
-                cx = margem + perc_x * largura_util
-                cy = H - margem - perc_y * altura_util
-                pts_caminho.append((cx, cy))
-
-        for k in range(len(pts_caminho) - 1):
-            canvas.create_line(pts_caminho[k][0], pts_caminho[k][1], pts_caminho[k+1][0], pts_caminho[k+1][1], fill="#FF3333", width=3)
-
-        canvas.create_text(margem, H - 20, text="Origem (0,0)", fill="black", anchor=tk.W)
-        canvas.create_text(W - margem, H - 20, text="Eixo Y (Série B)", fill="black", anchor=tk.E)
-        canvas.create_text(margem, 15, text="Eixo X (Série A)", fill="black", anchor=tk.W)
-
-
-    def desenhar_figura_1(self, A, B, F, idx_a, idx_b, classe_a=None, classe_b=None):
-        canvas = self.canvas_fig1
-        canvas.delete("all")
-        canvas.update_idletasks()
-
-        W = canvas.winfo_width()
-        H = canvas.winfo_height()
-        if W < 10: W, H = 500, 300
-
-        margem_x = 40
-        margem_y = 30
-
-        min_a = np.min(A)
-        max_a = np.max(A)
-        intervalo_a = (max_a - min_a) if (max_a - min_a) != 0 else 1
-
-        min_b = np.min(B)
-        max_b = np.max(B)
-        intervalo_b = (max_b - min_b) if (max_b - min_b) != 0 else 1
-
-        altura_subpainel = H / 2
-
-        def calc_coords_a(idx):
-            idx_ajustado = max(0, min(idx, len(A) - 1))
-            x = margem_x + (idx_ajustado / max(1, len(A) - 1)) * (W - 2 * margem_x)
-            y = margem_y + (1.0 - (A[idx_ajustado] - min_a) / intervalo_a) * (altura_subpainel - 2 * margem_y)
-            return x, y
-
-        def calc_coords_b(idx):
-            idx_ajustado = max(0, min(idx, len(B) - 1))
-            x = margem_x + (idx_ajustado / max(1, len(B) - 1)) * (W - 2 * margem_x)
-            y = altura_subpainel + margem_y + (1.0 - (B[idx_ajustado] - min_b) / intervalo_b) * (altura_subpainel - 2 * margem_y)
-            return x, y
-
-        passo_render = max(1, len(F) // 150)
-        for idx_f in range(0, len(F), passo_render):
-            i, j = F[idx_f]
-            if i >= 0 and j >= 0:
-                x_a, y_a = calc_coords_a(i)
-                x_b, y_b = calc_coords_b(j)
-                canvas.create_line(x_a, y_a, x_b, y_b, fill="#DDDDDD", width=1)
-
-        pts_a = []
-        for i in range(len(A)):
-            pts_a.extend(calc_coords_a(i))
-        if len(pts_a) >= 4:
-            canvas.create_line(pts_a, fill="#0033AA", width=2)
-        # Label Série A: topo do canvas, mostra ID, classe e algoritmo
-        canvas.create_text(margem_x, 12, text=f"Série A - Teste [ID {idx_a}] | Classe {classe_a} ({self.modo_algoritmo.get()})", fill="#0033AA", anchor=tk.W, font=("Arial", 10, "bold"))
-
-        pts_b = []
-        for j in range(len(B)):
-            pts_b.extend(calc_coords_b(j))
-        if len(pts_b) >= 4:
-            canvas.create_line(pts_b, fill="#CC1111", width=2)
-        # Label Série B: rodapé do canvas, mostra ID e classe
-        canvas.create_text(margem_x, H - 12, text=f"Série B - Treino [ID {idx_b}] | Classe {classe_b} (Referência)", fill="#CC1111", anchor=tk.W, font=("Arial", 10, "bold"))
-
-    def desenhar_figura_2(self, g, F, D):
-        canvas = self.canvas_fig2
-        canvas.delete("all")
-        canvas.update_idletasks()
+    def desenhar_figura2(self, g, F, D):
+        """ Desenha o mapa de calor em tons de cinza correspondente à matriz acumulada de programação dinâmica e plota a Warping Path por cima """
+        canvas = self.canvas_fig2 # Armazena localmente uma referência para o segundo componente Canvas (Direita)
+        canvas.delete("all") # Elimina todas as formas e textos da rodada de desenho anterior para reconstrução limpa
+        canvas.update_idletasks() # Força o Tkinter a validar as propriedades de layout geométricas vigentes do frame
         
-        W = canvas.winfo_width()
-        H = canvas.winfo_height()
-        if W < 10: W, H = 500, 300
+        W = canvas.winfo_width() # Lê a largura operacional do Canvas da direita em pixels
+        H = canvas.winfo_height() # Lê a altura operacional do Canvas da direita em pixels
+        if W < 10: W, H = 500, 300 # Define uma malha padrão estática caso o programa esteja processando em segundo plano sem a janela aberta
         
-        I, J = g.shape
-        margem = 45
+        I, J = g.shape # Extrai o número total de linhas (I) e colunas (J) a partir das dimensões internas da matriz de custo acumulado g
+        margem = 45 # Define um recuo de segurança perimétrico de 45 pixels para comportar as legendas textuais dos eixos X e Y
         
-        passo_i = max(1, I // 40)
-        passo_j = max(1, J // 40)
+        passo_i = max(1, I // 80) # Amostra as linhas da matriz para não sobrecarregar o renderizador do Tkinter com milhares de pequenos retângulos individuais
+        passo_j = max(1, J // 80) # Amostra as colunas da matriz definindo um teto operacional máximo de blocos texturizados
         
-        largura_util = W - 2 * margem
-        altura_util = H - 2 * margem
+        largura_util = W - 2 * margem # Descobre a largura líquida disponível para desenhar o corpo da matriz descontando os recuos
+        altura_util = H - 2 * margem # Descobre a altura líquida útil disponível para a impressão matricial descontando os recuos
 
-        for i in range(0, I, passo_i):
-            for j in range(0, J, passo_j):
+        for i in range(0, I, passo_i): # Varre o eixo das linhas da matriz utilizando o passo de otimização de renderização calculado
+            for j in range(0, J, passo_j): # Varre o eixo das colunas utilizando o tamanho do passo definido
                 
-                fim_i = min(i + passo_i, I)
-                fim_j = min(j + passo_j, J)
-                bloco = g[i:fim_i, j:fim_j]
-                valores_validos = bloco[np.isfinite(bloco)]
+                fim_i = min(i + passo_i, I) # Determina até qual linha vai a fatia (submatriz) local a ser considerada
+                fim_j = min(j + passo_j, J) # Determina até qual coluna vai a fatia local da matriz de custo
+                bloco = g[i:fim_i, j:fim_j] # Recorta uma fatia (submatriz) menor representando o quadrante local
+                valores_validos = bloco[np.isfinite(bloco)] # descarta os valores representados por infinito para obter uma métrica numérica escalável
                 
-                val = np.min(valores_validos) if len(valores_validos) > 0 else np.inf
+                val = np.min(valores_validos) if len(valores_validos) > 0 else np.inf # Encontra o menor custo local do bloco, retornando infinito se o quadrante estiver totalmente fora da restrição
                 
-                x1 = margem + (j / J) * largura_util
-                y1 = H - margem - (fim_i / I) * altura_util
-                x2 = margem + (fim_j / J) * largura_util
-                y2 = H - margem - (i / I) * altura_util
+                x1 = margem + (j / J) * largura_util # Calcula a coordenada de pixel esquerda superior do pequeno bloco
+                y1 = H - margem - (fim_i / I) * altura_util # Determina a coordenada y superior realizando a inversão cartesiana exigida na interface gráfica
+                x2 = margem + (fim_j / J) * largura_util # Mapeia a coordenada de pixel direita inferior do bloco
+                y2 = H - margem - (i / I) * altura_util # Mapeia o limite vertical inferior do bloco que será impresso
                 
-                cor = "#111111" if np.isinf(val) else "#A0A0A0"
-                canvas.create_rectangle(x1, y1, x2, y2, fill=cor, outline="#EAEAEA")
+                cor = "#111111" if np.isinf(val) else "#A0A0A0" # Se for custo infinito (fora da janela Sakoe-Chiba), pinta de preto absoluto; caso contrário, aplica o tom de cinza regular
+                canvas.create_rectangle(x1, y1, x2, y2, fill=cor, outline="#EAEAEA") # Desenha o quadrado ou retângulo texturizado da matriz na tela do computador
                 
-        pts_caminho = []
-        for (i, j) in F:
-            if i >= 0 and j >= 0:
-                perc_x = (j / (J - 1)) if J > 1 else 0
-                perc_y = (i / (I - 1)) if I > 1 else 0
+        pts_caminho = [] # Inicializa uma lista aberta de coordenadas em pixels para consolidar o traçado da Warping Path
+        for (i, j) in F: # Itera sequencialmente pelos nós contidos no caminho ótimo do alinhamento recuperado
+            if i >= 0 and j >= 0: # Garante a integridade dos índices para evitar leituras impróprias fora dos limites da matriz
+                perc_x = (j / (J - 1)) if J > 1 else 0 # Calcula o percentual de deslocamento horizontal do nó ao longo da série
+                perc_y = (i / (I - 1)) if I > 1 else 0 # Calcula o percentual de deslocamento vertical do nó
                 
-                cx = margem + perc_x * largura_util
-                cy = H - margem - perc_y * altura_util
-                pts_caminho.append((cx, cy))
+                cx = margem + perc_x * largura_util # Converte o percentual horizontal na posição real de pixels do Canvas
+                cy = H - margem - perc_y * altura_util # Converte o percentual vertical em pixels reais aplicando a inversão de coordenadas cartesianas
+                pts_caminho.append((cx, cy)) # Agrega as coordenadas calculadas em pixels na lista ordenada do caminho ótimo
             
-        for k in range(len(pts_caminho) - 1):
-            canvas.create_line(pts_caminho[k][0], pts_caminho[k][1], pts_caminho[k+1][0], pts_caminho[k+1][1], fill="#FF3333", width=3)
+        for k in range(len(pts_caminho) - 1): # Varre a cadeia de pontos de pixels sequenciais do alinhamento ótimo
+            canvas.create_line(pts_caminho[k][0], pts_caminho[k][1], pts_caminho[k+1][0], pts_caminho[k+1][1], fill="#FF3333", width=3) # Une os pontos adjacentes gerando a clássica linha contínua vermelha por cima do mapa de calor
             
-        canvas.create_text(margem, H - 20, text="Origem (0,0)", fill="black", anchor=tk.W)
-        canvas.create_text(W - margem, H - 20, text="Eixo Y (Série B)", fill="black", anchor=tk.E)
-        canvas.create_text(margem, 15, text="Eixo X (Série A)", fill="black", anchor=tk.W)
+        canvas.create_text(margem, H - 20, text="Origem (0,0)", fill="black", anchor=tk.W) # Adiciona o texto descritivo marcando a coordenada inicial
+        canvas.create_text(W - margem, H - 20, text="Eixo Y (Série B)", fill="black", anchor=tk.E) # Desenha a etiqueta textual identificando que o eixo vertical pertence à série temporal B
+        canvas.create_text(margem, 15, text="Eixo X (Série A)", fill="black", anchor=tk.W) # Desenha a etiqueta indicando que o eixo horizontal representa a evolução da série A
 
-
-# ============================================================
 # MENU PRINCIPAL 
-# ============================================================
 
 BASES_DE_DADOS = [
         "ItalyPowerDemand",
