@@ -475,13 +475,13 @@ class AplicacaoDTW(tk.Tk):
         self.geometry("1200x800") # geometry define o tamanho inicial com que o programa vai abrir na tela (1200 pixels de largura por 800 de altura)
         self.minsize(1000, 700) # minsize trava o tamanho mínimo. Isso impede que o usuário diminua tanto a tela a ponto de esmagar e bugar os gráficos
         
-        # Variáveis reativas do Tkinter (StringVars e BooleanVars). 
+        # Variáveis reativas do Tkinter
         # Permitem que os valores inseridos na tela sejam atualizados automaticamente e recuperados com facilidade.
         self.dataset_selecionado = tk.StringVar() # aqui vai guardar a base de dados selecionada
         self.serieA_selecionada = tk.StringVar()  # aqui guarda o identificador textual da série A escolhida
         self.serieB_selecionada = tk.StringVar()  # aqui guarda (...)série B escolhida
         self.modo_algoritmo = tk.StringVar(value="DTW") # modo do algoritmo - dtw ou ddtw 
-        self.usa_janela = tk.BooleanVar(value=False) # Define se a janela de restrição está ligada/desligada por padrão
+        self.usa_janela = tk.BooleanVar(value=False) # Define se a janela de restrição foi apertada ou não
         self.valor_janela = tk.StringVar(value="10") # guarda a porcentagem. OBS: já começa em 10%
         
         # Estruturas para armazenar as séries temporais carregadas na memória
