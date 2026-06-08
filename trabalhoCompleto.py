@@ -1,22 +1,13 @@
 """
-PUC Minas - Pontifícia Universidade Católica de Minas Gerais
-ICEI - Curso de Ciência da Computação
+PUC Minas 
 Disciplina: Projeto e Análise de Algoritmos
 Professor: Alexei Machado
-
-Trabalho de Implementação: Interface Gráfica e Motores de Alinhamento DTW / DDTW + Classificador 
 
 Integrantes: 
  - Lucas Fernandes Marinho
  - Matheus Felipe Rocha Viana
  - Sofia Grossi Vieira Santos
  - Talita Justo Fernandes
- 
- Configuração para os Experimentos:
-- Processador: 12th Gen Intel(R) Core(TM) i5-1235U
-- Memória RAM: 8GB
-- Sistema Operacional: PopOS 24.04
-- Software/Ambiente:
 """
 
 import time
@@ -66,7 +57,7 @@ def dtw_caminho(A, B, r = -1):
     # O Traceback, nesta implementação, só é necessário se o objetivo for recuperar a 
     # Warping Function (caminho de alinhamento). Ele não será feito caso o objetivo seja apenas 
     # encontrar o custo mínimo global (distância final), como para achar, dentre várias séries, 
-    # aquela que é mais semelhante à que está sendo testada em um problem de classificação.
+    # aquela que é mais semelhante à que está sendo testada em um problema de classificação.
     # Portanto, a matriz de direções e a etapa de traceback só são incluídas nessa função 
     # dtw_caminho, que será usada quando se quer recuperar o caminho, como na interface, e não
     # na função dtw_distancia, que será usada para a tarefa de classificação.
@@ -123,7 +114,7 @@ def dtw_caminho(A, B, r = -1):
             custo_min = min(custo_diagonal, custo_vertical, custo_horizontal)
             g[i, j] = custo_min
 
-            # Anota a decision localmente ótima tomada para não ter que recalcular durante a etapa de reconstrução 
+            # Anota a decisão localmente ótima tomada para não ter que recalcular durante a etapa de reconstrução 
             # do caminho (Traceback).
             # Legenda: 0 (Diagonal), 1 (Vertical), 2 (Horizontal).
             if custo_min == custo_diagonal:
@@ -311,9 +302,9 @@ def processamento_dataset(nome_dataset, caminho_base="datasets"):
 
 # CLASSIFICADOR 1-NN E AVALIAÇÃO
 
-def menor_distancia(serie_teste, X_treino, y_treino, algoritmo_dist, janela_porcentagem = None):
+def vizinho_proximo(serie_teste, X_treino, y_treino, algoritmo_dist, janela_porcentagem = None):
     """
-    Função genérica que encontra o vizinho mais próximo (1-NN), a menor distãncia, para UMA única série temporal.
+    Função genérica que encontra o vizinho mais próximo e a menor distãncia, para uma única série temporal.
     Varre a base de treino e retorna: (índice_no_treino, classe_predita, menor_distancia)
     """
     menor_distancia = float('inf')
@@ -338,7 +329,7 @@ def menor_distancia(serie_teste, X_treino, y_treino, algoritmo_dist, janela_porc
             
     return idx_melhor, classe_predita, menor_distancia
 
-def classificador_1NN(X_treino, y_treino, X_teste, y_teste, algoritmo_dist, janela_porcentagem = None, limite_tempo = None):
+def classificador_1NN(X_treino, y_treino, X_teste, y_teste, algoritmo_dist, janela_porcentagem = None):
     """
     Implementação do classificador 1-Nearest Neighbor (Vizinho Mais Próximo).
     Para cada série do conjunto de teste, calcula a distância final normalizada do melhor
@@ -348,20 +339,12 @@ def classificador_1NN(X_treino, y_treino, X_teste, y_teste, algoritmo_dist, jane
     """
 
     acertos = 0
-    inicio_classificador = time.perf_counter()
     
     # Loop por cada série do arquivo de teste
     for i, serie_teste in enumerate(X_teste):
-
-        # Checagem de timeout 
-        if limite_tempo is not None:
-            tempo_decorrido = time.perf_counter() - inicio_classificador
-            if tempo_decorrido > limite_tempo:
-                print(f"O tempo limite estourou. Parando na série {i}/{len(X_teste)}.")
-                return "TIMEOUT" 
         
         # Reaproveita a função genérica para encontrar o vizinho mais próximo desta série
-        _, classe_predita, _ = menor_distancia(
+        _, classe_predita, _ = vizinho_proximo(
             serie_teste, X_treino, y_treino, algoritmo_dist, janela_porcentagem
         )
                 
@@ -372,7 +355,7 @@ def classificador_1NN(X_treino, y_treino, X_teste, y_teste, algoritmo_dist, jane
     acuracia = acertos / len(X_teste)
     return acuracia
 
-def obter_metricas(X_treino, y_treino, X_teste, y_teste, algoritmo_dist, janela_porcentagem=None, num_execucoes=3, limite_tempo=None):
+def obter_metricas(X_treino, y_treino, X_teste, y_teste, algoritmo_dist, janela_porcentagem=None, num_execucoes=3):
     """
     Executa o classificador Múltiplas vezes para extrair a média e o desvio padrão 
     do tempo de execução. Como o algoritmo 1-NN com DTW é determinístico, a acurácia se mantém.
@@ -385,13 +368,7 @@ def obter_metricas(X_treino, y_treino, X_teste, y_teste, algoritmo_dist, janela_
     
     for execucao in range(num_execucoes):
         inicio = time.perf_counter()
-        resultado = classificador_1NN(X_treino, y_treino, X_teste, y_teste, algoritmo_dist, janela_porcentagem, limite_tempo)
-
-        # Se estourou o tempo para as execuções e retorna que deu timeout
-        if resultado == "TIMEOUT":
-            return "Timeout", "Timeout", "Timeout"
-        
-        acuracia = resultado
+        acuracia = classificador_1NN(X_treino, y_treino, X_teste, y_teste, algoritmo_dist, janela_porcentagem)
         fim = time.perf_counter()
         tempos.append(fim - inicio)
         
@@ -400,15 +377,15 @@ def obter_metricas(X_treino, y_treino, X_teste, y_teste, algoritmo_dist, janela_
     
     return acuracia, tempo_medio, tempo_std
 
-def executar_experimentos(datasets, arquivo_saida, janela_porcentagem=None, num_execucoes=3, limite_tempo=None):
+def executar_experimentos(datasets, arquivo_saida, janela_porcentagem=None, num_execucoes=3):
     """
     Controla a execução dos testes do DTW e do DDTW dada uma configuração de janela, datasets, 
-    limite de tempo e número de execuções.
+    e número de execuções.
     """
     if janela_porcentagem is not None: 
-        print(f"Iniciando Experimentos com janela '{janela_porcentagem*100}'%, '{num_execucoes}' execuções e limite de tempo de '{limite_tempo}'s. Resultados salvos em '{arquivo_saida}'")
+        print(f"Iniciando Experimentos com janela '{janela_porcentagem*100}'% e '{num_execucoes}' execuções. Resultados salvos em '{arquivo_saida}'")
     else:
-        print(f"Iniciando Experimentos sem janela, '{num_execucoes}' execuções e limite de tempo de '{limite_tempo}'s. Resultados salvos em '{arquivo_saida}'")
+        print(f"Iniciando Experimentos sem janela e '{num_execucoes}' execuções. Resultados salvos em '{arquivo_saida}'")
 
     for base in datasets:
 
@@ -421,10 +398,10 @@ def executar_experimentos(datasets, arquivo_saida, janela_porcentagem=None, num_
             print(f"[{base}] Séries de Treino: {tam_treino} | Teste: {tam_teste}")
 
             print(f"[{base}] 1. Avaliando DTW...")
-            acc_dtw, tempo_dtw, std_dtw = obter_metricas(X_treino, y_treino, X_teste, y_teste, dtw_distancia, janela_porcentagem, num_execucoes, limite_tempo)
+            acc_dtw, tempo_dtw, std_dtw = obter_metricas(X_treino, y_treino, X_teste, y_teste, dtw_distancia, janela_porcentagem, num_execucoes)
             
             print(f"[{base}] 2. Avaliando DDTW...")
-            acc_ddtw, tempo_ddtw, std_ddtw = obter_metricas(X_treino, y_treino, X_teste, y_teste, ddtw_distancia, janela_porcentagem, num_execucoes, limite_tempo)
+            acc_ddtw, tempo_ddtw, std_ddtw = obter_metricas(X_treino, y_treino, X_teste, y_teste, ddtw_distancia, janela_porcentagem, num_execucoes)
 
             resultado_atual = pd.DataFrame([{
                 'Dataset': base,
@@ -452,8 +429,7 @@ from tkinter import messagebox
 
 def iniciar_interface():
     """ Instancia e executa o loop principal (mainloop) da interface gráfica Tkinter. 
-    O tkinter é a biblioteca padrão do Python para criar Interfaces Gráficas de Usuário (GUI). Criar uma janela "do zero" exigiria que você escrevesse códigos complexos para conversar com o sistema operacional (Windows, Linux ou macOS), pedindo para ele desenhar pixels, gerenciar o clique do mouse e o redimensionamento da tela.
-    O Tkinter abstrai tudo isso. Ele já tem uma classe chamada Tk que representa uma janela completa e funcional. Quando você usa o Tkinter, você ganha a janela pronta e só precisa se preocupar em colocar os botões e gráficos dentro dela.
+    O Tkinter é a biblioteca padrão do Python para criar Interfaces Gráficas de Usuário (GUI). 
     """
     app = AplicacaoDTW()
     app.mainloop()
@@ -467,11 +443,11 @@ class AplicacaoDTW(tk.Tk):
     def __init__(self): 
         """ Construtor padrão da classe. Inicializa o motor gráfico Tkinter e delega a configuração para a função inicio """
         super().__init__() # chama a classe mãe (superclasse) 
-        self.inicio()   # Invoca a nossa rotina personalizada de inicialização do programa
+        self.inicio()   # Invoca a rotina personalizada de inicialização do programa
 
     def inicio(self):
         """ Executa o setup inicial das dimensões da tela, títulos, variáveis reativas e componentes """
-        self.title("PUC Minas - Alinhamento Temporal de Séries (DTW/DDTW)") # aqui colocamos o título da barra superior 
+        self.title("PUC Minas - Alinhamento Temporal de Séries (DTW/DDTW)") 
         self.geometry("1200x800") # geometry define o tamanho inicial com que o programa vai abrir na tela (1200 pixels de largura por 800 de altura)
         self.minsize(1000, 700) # minsize trava o tamanho mínimo. Isso impede que o usuário diminua tanto a tela a ponto de esmagar e bugar os gráficos
         
@@ -479,7 +455,7 @@ class AplicacaoDTW(tk.Tk):
         # Permitem que os valores inseridos na tela sejam atualizados automaticamente e recuperados com facilidade.
         self.dataset_selecionado = tk.StringVar() # aqui vai guardar a base de dados selecionada
         self.serieA_selecionada = tk.StringVar()  # aqui guarda o identificador textual da série A escolhida
-        self.serieB_selecionada = tk.StringVar()  # aqui guarda (...)série B escolhida
+        self.serieB_selecionada = tk.StringVar()  # aqui guarda série B escolhida
         self.modo_algoritmo = tk.StringVar(value="DTW") # modo do algoritmo - dtw ou ddtw 
         self.usa_janela = tk.BooleanVar(value=False) # Define se a janela de restrição foi apertada ou não
         self.valor_janela = tk.StringVar(value="10") # guarda a porcentagem. OBS: já começa em 10%
@@ -489,8 +465,8 @@ class AplicacaoDTW(tk.Tk):
         self.X_teste, self.y_teste = None, None
         
         # Constrói os painéis e botões, e então procura as bases de dados locais
-        self.componentes() # vamos construir os elements gráficos da tela
-        self.bases_disponiveis() # vamos mapear as bases disponíveis aqui na pasta datasets
+        self.componentes() 
+        self.bases_disponiveis() 
 
 
     def bases_disponiveis(self):
@@ -511,7 +487,7 @@ class AplicacaoDTW(tk.Tk):
         pastas_validas.sort() # O comando sort() pega essa lista cheia de nomes que o programa acabou de coletar e organiza tudo em ordem alfabética
         if pastas_validas:
             self.datasets['values'] = pastas_validas 
-            # Define "ItalyPowerDemand" como base padrão se existir, senão pega a primeira da lista. Fiz isso porque ela carrega mais fácil e é mais visual 
+            # Define "ItalyPowerDemand" como base padrão se existir, senão pega a primeira da lista. Fizemos isso porque ela carrega mais fácil.
             if "ItalyPowerDemand" in pastas_validas:
                 self.dataset_selecionado.set("ItalyPowerDemand") # Configura o valor padrão inicial da string reativa
             else:
@@ -531,7 +507,6 @@ class AplicacaoDTW(tk.Tk):
         # Configurações
         painel_controle = ttk.LabelFrame(self.visualizacao, text=" Configurações de Entrada ") 
         painel_controle.pack(fill=tk.X, padx=10, pady=5)
-        # Aqui vamos configurar a aba configuração de entrada 
 
         # Base de Dados
         ttk.Label(painel_controle, text="Base de Dados:").grid(row=0, column=0, padx=5, pady=5, sticky=tk.W)
@@ -539,18 +514,18 @@ class AplicacaoDTW(tk.Tk):
         self.datasets.grid(row=0, column=1, padx=5, pady=5, sticky=tk.W)
         self.datasets.bind("<<ComboboxSelected>>", lambda e: self.carregar_dados_interface()) # Vincula o evento de seleção do Combobox corrigido
         
-        # Aqui estamos configurando a visualização dos tipos de algoritmo 
+        # configurando a visualização dos tipos de algoritmo 
         ttk.Label(painel_controle, text="Algoritmo:").grid(row=0, column=2, padx=5, pady=5)
         cb_alg = ttk.Combobox(painel_controle, textvariable=self.modo_algoritmo, values=["DTW", "DDTW"], width=12, state="readonly")
         cb_alg.grid(row=0, column=3, padx=5, pady=5)
         
-        # aqui estamos configurando a visualização da janela 
+        # configurando a visualização da janela 
         ttk.Checkbutton(painel_controle, text="Janela Sakoe-Chiba", variable=self.usa_janela).grid(row=0, column=4, padx=10, pady=5)
         self.spin_janela = ttk.Spinbox(painel_controle, from_=1, to=100, width=5, textvariable=self.valor_janela)
         self.spin_janela.grid(row=0, column=5, padx=2, pady=5)
         ttk.Label(painel_controle, text="%").grid(row=0, column=6, padx=2, pady=5)
         
-        # Séries A e B
+        # Série A 
         ttk.Label(painel_controle, text="Série A (Teste):").grid(row=1, column=0, padx=5, pady=5, sticky=tk.W)
         self.cb_serie1 = ttk.Combobox(painel_controle, textvariable=self.serieA_selecionada, width=22, state="readonly") # Vinculado à variável self.serieA_selecionada corrigida
         self.cb_serie1.grid(row=1, column=1, padx=5, pady=5, sticky=tk.W)
@@ -561,11 +536,11 @@ class AplicacaoDTW(tk.Tk):
         self.cb_serie2.grid(row=1, column=3, padx=5, pady=5, sticky=tk.W)
         
         # Botão Processar
-        btn_processar = ttk.Button(painel_controle, text="Calcular Alinhamento", command=self.processar_plotar_alinhamento) # Nome do comando corrigido para bater com a definição da função
+        btn_processar = ttk.Button(painel_controle, text="Calcular Alinhamento", command=self.processar_plotar_alinhamento) 
         btn_processar.grid(row=1, column=4, columnspan=3, padx=20, pady=5, sticky=tk.EW)
 
-        # 3. Containers dos Gráficos
-        self.painel_graficos_container = ttk.Frame(self.visualizacao) # Vincula o frame ao container self.visualizacao corrigido
+        # Containers dos Gráficos
+        self.painel_graficos_container = ttk.Frame(self.visualizacao) # Vincula o frame ao container self.visualizacao 
         self.painel_graficos_container.pack(fill=tk.BOTH, expand=True, padx=10, pady=5)
 
         self.painel_graficos = ttk.Frame(self.painel_graficos_container)
@@ -591,14 +566,14 @@ class AplicacaoDTW(tk.Tk):
             opcao_automatica = "[Melhor via 1-NN]" # Define o rótulo especial para acionar o classificador automático por padrão
             lista_treino = [opcao_automatica] + [f"Série {j} (Classe {self.y_treino[j]})" for j in range(len(self.X_treino))] # Concatena a opção automática com a lista de séries físicas do arquivo de treino
             
-            self.cb_serie1['values'] = lista_teste # aí coloca os valores na série A
-            self.cb_serie2['values'] = lista_treino #  e aqui na série b
+            self.cb_serie1['values'] = lista_teste # coloca os valores na série A
+            self.cb_serie2['values'] = lista_treino # e na série b
             
             if len(lista_teste) > 0: 
-                self.serieA_selecionada.set(lista_teste[0]) # aqui força a aparecer a primeira série 
+                self.serieA_selecionada.set(lista_teste[0]) # força a aparecer a primeira série 
                 
             if len(lista_treino) > 0:
-                self.serieB_selecionada.set(lista_treino[0]) # e aqui o 1-nn
+                self.serieB_selecionada.set(lista_treino[0]) # força a aparecer o 1-nn
 
     def carregar_dados_interface(self):
         """ Captura a string da base selecionada na interface gráfica e executa a carga de arquivos pelo Pandas """
@@ -618,8 +593,8 @@ class AplicacaoDTW(tk.Tk):
             return
             
         try:
-            indice_serieA = int(self.serieA_selecionada.get().split()[1]) # aqui extrais o indice bruto da serie a 
-            escolha_serieB = self.serieB_selecionada.get()  # aqui extraimos o valor da serie b selecionado, porém, como tem o 1-NN não vamos deixar o índice bruto 
+            indice_serieA = int(self.serieA_selecionada.get().split()[1]) # extrais o indice bruto da serie a 
+            escolha_serieB = self.serieB_selecionada.get()  # estrai o valor da serie b selecionado, porém, como tem o 1-NN não vamos deixar o índice bruto 
             
             r_porcent = float(self.valor_janela.get()) / 100.0 if self.usa_janela.get() else None # Se a caixinha de verificação estiver ativa, converte a porcentagem em decimal
             modo = self.modo_algoritmo.get() 
@@ -629,11 +604,10 @@ class AplicacaoDTW(tk.Tk):
                 algoritmo_busca = ddtw_distancia if modo == "DDTW" else dtw_distancia 
                 
                 # Mudado para indice_serieB para receber o retorno do 1-NN
-                indice_serieB, _, _ = menor_distancia(
+                indice_serieB, _, _ = vizinho_proximo(
                     A_temp, self.X_treino, self.y_treino, algoritmo_busca, r_porcent
                 ) # passamos os parametros e vamos esperar ele retornar o vizinho com menor distância 
             else:
-                 # Mudado para usar escolha_serieB (que contém o texto do combo) em vez de texto_s2
                  indice_serieB = int(escolha_serieB.split()[1]) # caso não selecione o 1-nn vamos buscar o número da série b selecionado 
         except Exception:
             messagebox.showwarning("Aviso", "Selecione as séries temporais válidas antes de processar.") 
@@ -650,13 +624,13 @@ class AplicacaoDTW(tk.Tk):
 
         self.painel_graficos.pack(fill=tk.BOTH, expand=True) # Exibe a moldura de contenção dos dois gráficos esticando nas direções horizontal e vertical
 
-        if modo == "DTW": # aqui a gente chama as funções dtw e ddtw 
+        if modo == "DTW": #  chama as funções dtw e ddtw 
             D, g, F = dtw_caminho(A, B, r=r) 
         else:
             D, g, F = ddtw_caminho(A, B, r=r) 
 
         self.after(50, lambda: (
-            self.desenhar_figura1(A, B, F, indice_serieA, indice_serieB, classe_a, classe_b), # vamos aqui chamar para desenhar as figuras 1 e 2
+            self.desenhar_figura1(A, B, F, indice_serieA, indice_serieB, classe_a, classe_b), # chama para desenhar as figuras 1 e 2
             self.desenhar_figura2(g, F, D), 
         )) # Agenda a renderização dos pixels nos Canvas em background com 50ms de delay para evitar travamentos da interface principal
 
@@ -720,7 +694,7 @@ class AplicacaoDTW(tk.Tk):
         canvas.create_text(margem_x, H - 12, text=f"Série B - Treino [ID {idx_b}] | Classe {classe_b} (Referência)", fill="#CC1111", anchor=tk.W, font=("Arial", 10, "bold")) # Insere o rodapé descritivo da série de referência
 
     def desenhar_figura2(self, g, F, D):
-        """ Desenha o mapa de calor em tons de cinza correspondente à matriz acumulada de programação dinâmica e plota a Warping Path por cima """
+        """ Desenha a matriz acumulada de programação dinâmica e plota a Warping Path por cima """
         canvas = self.canvas_fig2 # Armazena localmente uma referência para o segundo componente Canvas (Direita)
         canvas.delete("all") # Elimina todas as formas e textos da rodada de desenho anterior para reconstrução limpa
         canvas.update_idletasks() # Força o Tkinter a validar as propriedades de layout geométricas vigentes do frame
@@ -843,9 +817,6 @@ def menu():
             exec_str = input("  Número de execuções por dataset (padrão 3): ").strip()
             num_exec = int(exec_str) if exec_str.isdigit() else 3
 
-            tempo_str = input("  Limite de tempo em segundos por dataset (Enter = sem limite): ").strip()
-            limite = float(tempo_str) if tempo_str else None
-
             sufixo = "com_janela" if janela_pct else "sem_janela"
             saida  = f"relatorio_{sufixo}.csv"
 
@@ -853,8 +824,7 @@ def menu():
                 datasets=BASES_DE_DADOS,
                 arquivo_saida=saida,
                 janela_porcentagem=janela_pct,
-                num_execucoes=num_exec,
-                limite_tempo=limite,
+                num_execucoes=num_exec
             )
             break
 
